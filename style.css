@@ -338,7 +338,11 @@ h2 {
 }
 
 .course-title-block {
-  margin: 6px 0 16px;
+  margin: 0 0 12px;
+  border: 1px solid #cfe8d5;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
 }
 
 .course-title-block:last-child {
@@ -346,30 +350,51 @@ h2 {
 }
 
 .course-title-name {
-  margin: 0 0 8px;
-  padding-left: 10px;
-  border-left: 4px solid #06C755;
-  color: #222;
-  font-size: 16px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  background: #eaf8ee;
+  border-bottom: 1px solid #cfe8d5;
+  color: #14361f;
+  font-size: 17px;
   font-weight: bold;
   line-height: 1.4;
+}
+
+.course-title-count {
+  flex-shrink: 0;
+  color: #4f7a5b;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.course-date-list {
+  padding: 10px 10px 2px;
 }
 
 .choice.is-date {
   align-items: center;
   margin-bottom: 8px;
-  padding: 12px 14px;
+  padding: 10px 12px;
+  background: #fff;
 }
 
 .choice.is-date input {
   margin-top: 0;
 }
 
+.choice.is-date.is-selected {
+  background: #f3fff6;
+}
+
 .choice-date {
   display: block;
-  color: #222;
-  font-size: 16px;
-  font-weight: bold;
+  color: #333;
+  font-size: 15px;
+  font-weight: normal;
   line-height: 1.4;
 }
 

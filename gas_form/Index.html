@@ -289,32 +289,55 @@
       line-height: 1.4;
     }
 
-    .course-title-block { margin: 6px 0 16px; }
+    .course-title-block {
+      margin: 0 0 12px;
+      border: 1px solid #cfe8d5;
+      border-radius: 10px;
+      background: #fff;
+      overflow: hidden;
+    }
+
     .course-title-block:last-child { margin-bottom: 4px; }
 
     .course-title-name {
-      margin: 0 0 8px;
-      padding-left: 10px;
-      border-left: 4px solid #06C755;
-      color: #222;
-      font-size: 16px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0;
+      padding: 12px 14px;
+      background: #eaf8ee;
+      border-bottom: 1px solid #cfe8d5;
+      color: #14361f;
+      font-size: 17px;
       font-weight: bold;
       line-height: 1.4;
     }
 
+    .course-title-count {
+      flex-shrink: 0;
+      color: #4f7a5b;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .course-date-list { padding: 10px 10px 2px; }
+
     .choice.is-date {
       align-items: center;
       margin-bottom: 8px;
-      padding: 12px 14px;
+      padding: 10px 12px;
+      background: #fff;
     }
 
     .choice.is-date input { margin-top: 0; }
+    .choice.is-date.is-selected { background: #f3fff6; }
 
     .choice-date {
       display: block;
-      color: #222;
-      font-size: 16px;
-      font-weight: bold;
+      color: #333;
+      font-size: 15px;
+      font-weight: normal;
       line-height: 1.4;
     }
 
@@ -674,8 +697,9 @@
       }
 
       .course-group-options { padding: 14px 0 4px; }
-      .course-title-name { font-size: 17px; }
-      .choice-date { font-size: 17px; }
+      .course-date-list { gap: 8px; padding: 12px 12px; }
+      .course-title-name { padding: 13px 16px; font-size: 18px; }
+      .choice-date { font-size: 16px; }
 
       .choice { font-size: 17px; }
       .choice:hover { border-color: #a9deb2; }
@@ -1192,7 +1216,12 @@
           block.className = "course-title-block";
           const heading = document.createElement("p");
           heading.className = "course-title-name";
-          heading.textContent = courseTitle;
+          const headingText = document.createElement("span");
+          headingText.textContent = courseTitle;
+          const count = document.createElement("span");
+          count.className = "course-title-count";
+          count.textContent = `${sameTitleCourses.length}日程`;
+          heading.append(headingText, count);
           const dates = document.createElement("div");
           dates.className = "course-date-list";
           sameTitleCourses.forEach(course => {
