@@ -272,13 +272,10 @@ function createChoice(type, name, value, checked, course) {
   if (input.checked) label.classList.add("is-selected");
   const text = document.createElement("span");
   if (course) {
-    const title = document.createElement("span");
-    title.className = "choice-title";
-    title.textContent = course.title;
-    const datetime = document.createElement("span");
-    datetime.className = "choice-datetime";
-    appendStyledDatetime(datetime, course);
-    text.append(title, datetime);
+    label.classList.add("is-date");
+    input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText}`);
+    text.className = "choice-date";
+    appendStyledDatetime(text, course);
   } else {
     text.textContent = value;
   }
@@ -311,6 +308,15 @@ function clearCourseSelections() {
     const choice = input.closest(".choice");
     if (choice) choice.classList.remove("is-selected");
   });
+}
+
+function groupCoursesByTitle(courses) {
+  const groups = new Map();
+  courses.forEach(course => {
+    if (!groups.has(course.title)) groups.set(course.title, []);
+    groups.get(course.title).push(course);
+  });
+  return [...groups.entries()];
 }
 
 function renderCourses() {
@@ -359,8 +365,19 @@ function renderCourses() {
     const options = document.createElement("div");
     options.className = "course-group-options";
     options.hidden = true;
-    courses.forEach(course => {
-      options.appendChild(createChoice("checkbox", "courses", course.label, keep.has(course.label), course));
+    groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
+      const block = document.createElement("div");
+      block.className = "course-title-block";
+      const heading = document.createElement("p");
+      heading.className = "course-title-name";
+      heading.textContent = courseTitle;
+      const dates = document.createElement("div");
+      dates.className = "course-date-list";
+      sameTitleCourses.forEach(course => {
+        dates.appendChild(createChoice("checkbox", "courses", course.label, keep.has(course.label), course));
+      });
+      block.append(heading, dates);
+      options.appendChild(block);
     });
 
     const hasSelection = courses.some(course => keep.has(course.label));

@@ -289,6 +289,35 @@
       line-height: 1.4;
     }
 
+    .course-title-block { margin: 6px 0 16px; }
+    .course-title-block:last-child { margin-bottom: 4px; }
+
+    .course-title-name {
+      margin: 0 0 8px;
+      padding-left: 10px;
+      border-left: 4px solid #06C755;
+      color: #222;
+      font-size: 16px;
+      font-weight: bold;
+      line-height: 1.4;
+    }
+
+    .choice.is-date {
+      align-items: center;
+      margin-bottom: 8px;
+      padding: 12px 14px;
+    }
+
+    .choice.is-date input { margin-top: 0; }
+
+    .choice-date {
+      display: block;
+      color: #222;
+      font-size: 16px;
+      font-weight: bold;
+      line-height: 1.4;
+    }
+
     .course-weekday { font-weight: bold; }
     .course-weekday.is-saturday { color: #1565c0; }
     .course-weekday.is-sunday-or-holiday { color: #d32f2f; }
@@ -632,7 +661,7 @@
 
       #grade-list,
       #campus-list,
-      .course-group-options {
+      .course-date-list {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
@@ -640,12 +669,13 @@
 
       #grade-list .choice,
       #campus-list .choice,
-      .course-group-options .choice {
+      .course-date-list .choice {
         margin-bottom: 0;
       }
 
-      .course-group-options { padding: 12px 0 4px; }
-      .course-group-options .hint { grid-column: 1 / -1; }
+      .course-group-options { padding: 14px 0 4px; }
+      .course-title-name { font-size: 17px; }
+      .choice-date { font-size: 17px; }
 
       .choice { font-size: 17px; }
       .choice:hover { border-color: #a9deb2; }
@@ -1069,13 +1099,10 @@
       if (input.checked) label.classList.add("is-selected");
       const text = document.createElement("span");
       if (course) {
-        const title = document.createElement("span");
-        title.className = "choice-title";
-        title.textContent = course.title;
-        const datetime = document.createElement("span");
-        datetime.className = "choice-datetime";
-        appendStyledDatetime(datetime, course);
-        text.append(title, datetime);
+        label.classList.add("is-date");
+        input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText}`);
+        text.className = "choice-date";
+        appendStyledDatetime(text, course);
       } else {
         text.textContent = value;
       }
@@ -1104,6 +1131,15 @@
         const choice = input.closest(".choice");
         if (choice) choice.classList.remove("is-selected");
       });
+    }
+
+    function groupCoursesByTitle(courses) {
+      const groups = new Map();
+      courses.forEach(course => {
+        if (!groups.has(course.title)) groups.set(course.title, []);
+        groups.get(course.title).push(course);
+      });
+      return [...groups.entries()];
     }
 
     function renderCourses() {
@@ -1151,8 +1187,19 @@
         const options = document.createElement("div");
         options.className = "course-group-options";
         options.hidden = true;
-        courses.forEach(course => {
-          options.appendChild(createChoice("checkbox", "courses", course.label, keep.has(course.label), course));
+        groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
+          const block = document.createElement("div");
+          block.className = "course-title-block";
+          const heading = document.createElement("p");
+          heading.className = "course-title-name";
+          heading.textContent = courseTitle;
+          const dates = document.createElement("div");
+          dates.className = "course-date-list";
+          sameTitleCourses.forEach(course => {
+            dates.appendChild(createChoice("checkbox", "courses", course.label, keep.has(course.label), course));
+          });
+          block.append(heading, dates);
+          options.appendChild(block);
         });
         if (isSinglePage() || courses.some(course => keep.has(course.label))) {
           options.hidden = false;

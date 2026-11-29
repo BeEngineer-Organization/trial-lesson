@@ -337,6 +337,42 @@ h2 {
   line-height: 1.4;
 }
 
+.course-title-block {
+  margin: 6px 0 16px;
+}
+
+.course-title-block:last-child {
+  margin-bottom: 4px;
+}
+
+.course-title-name {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 4px solid #06C755;
+  color: #222;
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1.4;
+}
+
+.choice.is-date {
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 12px 14px;
+}
+
+.choice.is-date input {
+  margin-top: 0;
+}
+
+.choice-date {
+  display: block;
+  color: #222;
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1.4;
+}
+
 .course-weekday {
   font-weight: bold;
 }
