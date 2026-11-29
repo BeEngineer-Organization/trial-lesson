@@ -26,6 +26,14 @@
  * 空欄のときは、ウェブアプリを実行しているGoogleアカウントから送る。
  * 別アドレスにする場合は、そのアカウントのGmail「名前」で確認済みの送信元だけ指定できる。
  * 指定できるアドレスは listSenderAliases を実行すると確認できる。
+ *
+ * 残席表示:
+ * schedule.json の各日程に "capacity": 定員 を書くと、残席を表示する。
+ * 全日程に同じ定員を使うときは、最上位に "defaultCapacity": 8 、
+ * 種類ごとに変えるときは "defaultCapacity": { "trial": 8, "advanced": 6, "tour": 6 } と書く。
+ * 定員のない日程は「受付中」と表示し、満席にはしない。
+ * 申込数は、このフォームの回答シートと、LINE申込のシート「LINE申込」を合算する。
+ * LINE申込のスプレッドシートは、スクリプト プロパティ LINE_SPREADSHEET_ID にIDを設定する。
  */
 var PRIVACY_POLICY_URL = "https://be-engineer.tech/privacy_policy";
 var SENDER_NAME = "BeEngineer";
@@ -51,6 +59,9 @@ var QUESTIONS = [
   { title: "電話番号", type: FormApp.ItemType.TEXT }
 ];
 
+var FEW_SEATS = 3;
+var SEAT_CACHE_KEY = "seat-counts";
+var LINE_SHEET_NAME = "LINE申込";
 var SCHEDULE_URL = "https://keigo-fujiwara.github.io/new_year_2027_demo/src/new_year_2027/data/schedule.json";
 var LINE_URLS = {
   "京大本校": "https://page.line.me/942ydzjx?oat_content=url&openQrModal=true",
@@ -150,6 +161,7 @@ function submitToGoogleForm(data) {
     var form = getForm();
     var sheet = responseSheet(form);
     appendCourseRows(sheet, check.value);
+    CacheService.getScriptCache().remove(SEAT_CACHE_KEY);
     var mailResult = deliverConfirmationMail(check.value);
     return { ok: true, mailSent: mailResult.ok, message: mailResult.message };
   } catch (error) {
@@ -682,7 +694,7 @@ function validateApplication(data) {
     return { ok: false, message: "電話番号は10桁または11桁で入力してください。" };
   }
 
-  var campus = findOpenCampus(campusName);
+  var campus = findOpenCampus(campusName, true);
   if (!campus) {
     return { ok: false, message: "この校舎は現在申し込みを受け付けていません。校舎を選び直してください。" };
   }
@@ -690,6 +702,15 @@ function validateApplication(data) {
   var courses = uniqueCourses(data.courses, campus);
   if (courses.length === 0) {
     return { ok: false, message: "受講する無料体験講座を選び直してください。" };
+  }
+  var full = courses.filter(function(course) { return course.full; });
+  if (full.length > 0) {
+    return {
+      ok: false,
+      message: full.map(function(course) {
+        return "「" + course.title + " " + course.datetime + "」";
+      }).join("、") + "は満席になりました。ほかの日程を選び直してください。"
+    };
   }
 
   return {
@@ -983,15 +1004,16 @@ function uniqueCourses(values, campus) {
     courses.push({
       title: course.title,
       datetime: course.datetime,
-      label: label
+      label: label,
+      full: course.status === "full"
     });
   }
   if (Array.isArray(values) && values.length !== courses.length) return [];
   return courses;
 }
 
-function findOpenCampus(name) {
-  var campuses = buildCampuses();
+function findOpenCampus(name, freshSeats) {
+  var campuses = buildCampuses(freshSeats);
   for (var i = 0; i < campuses.length; i += 1) {
     if (campuses[i].name === name) return campuses[i];
   }
@@ -1016,12 +1038,15 @@ function scheduleDate(year, value) {
   return year + "-" + ("0" + month).slice(-2) + "-" + ("0" + day).slice(-2);
 }
 
-function buildCampuses() {
+function buildCampuses(freshSeats) {
   var schedule = loadCatalog();
   var year = Number(schedule.year);
   var holidays = {};
   (schedule.holidays || []).forEach(function(value) { holidays[value] = true; });
   var items = Array.isArray(schedule.items) ? schedule.items : [];
+  var counts = items.some(function(item) { return resolveCapacity(schedule, item) > 0; })
+    ? applicationCounts(freshSeats)
+    : {};
   return (schedule.campuses || []).filter(function(campus) {
     return campus.name && !campus.hidden;
   }).map(function(campus) {
@@ -1032,12 +1057,15 @@ function buildCampuses() {
       if (item.campus !== campus.key) return;
       var time = String(item.time || "").split("-");
       var date = scheduleDate(year, item.date);
-      var title = (item.events || []).map(function(event) {
+      var tags = (item.events || []).map(function(event) {
         return event.name;
-      }).filter(Boolean).join("・");
+      }).filter(Boolean);
+      var title = tags.join("・");
       if (!title || !date || !time[0] || !time[1]) return;
       courses.push({
         title: title,
+        tags: tags,
+        capacity: resolveCapacity(schedule, item),
         date: date,
         start: time[0],
         end: time[1],
@@ -1057,11 +1085,101 @@ function buildCampuses() {
         : "",
       courses: courses.filter(function(course) {
         return isCourseOpen(course.date, 2);
-      }).map(formatCourse)
+      }).map(function(course) {
+        var view = formatCourse(course);
+        view.tags = course.tags;
+        applySeats(view, course.capacity, counts[seatKey(campus.name, view.title, view.datetime)] || 0);
+        return view;
+      })
     };
   }).filter(function(campus) {
     return campus.courses.length > 0;
   });
+}
+
+function resolveCapacity(schedule, item) {
+  var own = Number(item && item.capacity);
+  if (own > 0) return own;
+  var defaults = schedule.defaultCapacity;
+  if (typeof defaults === "number") return defaults > 0 ? defaults : 0;
+  if (defaults && typeof defaults === "object") {
+    var type = item && item.events && item.events[0] ? item.events[0].type : "";
+    var value = Number(defaults[type]);
+    if (value > 0) return value;
+  }
+  return 0;
+}
+
+function applySeats(view, capacity, applied) {
+  if (!capacity) {
+    view.status = "open";
+    view.remaining = null;
+    return;
+  }
+  var remaining = Math.max(capacity - applied, 0);
+  view.remaining = remaining;
+  view.status = remaining === 0 ? "full" : (remaining <= FEW_SEATS ? "few" : "open");
+}
+
+function seatKey(campus, title, datetime) {
+  return [campus, title, datetime].map(function(value) {
+    return String(value == null ? "" : value).replace(/^\s+|\s+$/g, "");
+  }).join("|");
+}
+
+function applicationCounts(fresh) {
+  var cache = CacheService.getScriptCache();
+  if (!fresh) {
+    var stored = cache.get(SEAT_CACHE_KEY);
+    if (stored) return JSON.parse(stored);
+  }
+  var counts = {};
+  try {
+    countApplications(responseSheet(getForm()), counts);
+  } catch (error) {
+    Logger.log(error);
+  }
+  var lineId = PropertiesService.getScriptProperties().getProperty("LINE_SPREADSHEET_ID");
+  if (lineId) {
+    try {
+      var lineSheet = SpreadsheetApp.openById(lineId).getSheetByName(LINE_SHEET_NAME);
+      if (lineSheet) countApplications(lineSheet, counts);
+    } catch (error) {
+      Logger.log(error);
+    }
+  }
+  cache.put(SEAT_CACHE_KEY, JSON.stringify(counts), 60);
+  return counts;
+}
+
+function countApplications(sheet, counts) {
+  var lastRow = sheet.getLastRow();
+  var lastColumn = sheet.getLastColumn();
+  if (lastRow < 2 || lastColumn < 1) return;
+  var values = sheet.getRange(1, 1, lastRow, lastColumn).getDisplayValues();
+  var headers = values[0].map(function(value) { return String(value || ""); });
+  var campusIndex = headers.indexOf("校舎");
+  var titleIndex = headers.indexOf("講座名");
+  var timeIndex = headers.indexOf("日時");
+  if (campusIndex < 0 || titleIndex < 0 || timeIndex < 0) return;
+  for (var row = 1; row < values.length; row += 1) {
+    if (!String(values[row][titleIndex] || "").trim()) continue;
+    var key = seatKey(values[row][campusIndex], values[row][titleIndex], values[row][timeIndex]);
+    counts[key] = (counts[key] || 0) + 1;
+  }
+}
+
+function showSeatCounts() {
+  var counts = applicationCounts(true);
+  var lines = Object.keys(counts).sort().map(function(key) {
+    return key.replace(/\|/g, " / ") + "：" + counts[key] + "件";
+  });
+  var message = lines.length ? lines.join("\n") : "申込はまだありません。";
+  if (!PropertiesService.getScriptProperties().getProperty("LINE_SPREADSHEET_ID")) {
+    message += "\n※ LINE_SPREADSHEET_ID が未設定のため、LINE申込の件数は含まれていません。";
+  }
+  Logger.log(message);
+  return message;
 }
 
 function compareCourses(a, b) {

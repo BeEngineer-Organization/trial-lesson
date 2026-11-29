@@ -299,11 +299,37 @@
 
     .course-title-block:last-child { margin-bottom: 4px; }
 
-    .course-title-name {
+    .multi-note {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 10px;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 18px;
+      padding: 12px 14px;
+      background: #fff7e0;
+      border: 2px solid #f5b400;
+      border-radius: 10px;
+      color: #4a3500;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .multi-note-badge {
+      flex-shrink: 0;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #f08c00;
+      color: #fff;
+      font-size: 14px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .multi-note-text strong {
+      color: #222;
+      font-size: 16px;
+    }
+
+    .course-title-name {
       margin: 0;
       padding: 12px 14px;
       background: #eaf8ee;
@@ -312,13 +338,6 @@
       font-size: 17px;
       font-weight: bold;
       line-height: 1.4;
-    }
-
-    .course-title-count {
-      flex-shrink: 0;
-      color: #4f7a5b;
-      font-size: 12px;
-      font-weight: bold;
     }
 
     .course-date-list { padding: 10px 10px 2px; }
@@ -342,6 +361,10 @@
     }
 
     .course-weekday { font-weight: bold; }
+    .course-time {
+      display: inline-block;
+      white-space: nowrap;
+    }
     .course-weekday.is-saturday { color: #1565c0; }
     .course-weekday.is-sunday-or-holiday { color: #d32f2f; }
 
@@ -382,32 +405,6 @@
     .choice.is-selected {
       border-color: #06C755;
       background: #f3fff6;
-    }
-
-    .campus-preview-toggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      margin: 4px 0 10px;
-      padding: 13px 14px;
-      border: 1px solid #a9deb2;
-      border-radius: 8px;
-      background: #f4fbf6;
-      color: #067a34;
-      font-size: 15px;
-      font-weight: bold;
-      text-align: left;
-    }
-
-    .campus-preview-toggle:hover { background: #e9f9ef; }
-    .campus-preview-toggle[hidden] { display: none; }
-
-    #campus-preview-toggle-icon {
-      flex-shrink: 0;
-      margin-left: 12px;
-      font-size: 20px;
-      line-height: 1;
     }
 
     .campus-preview {
@@ -602,6 +599,334 @@
       padding: 15px;
     }
 
+    .stepper {
+      display: flex;
+      margin: 0 0 20px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .stepper li {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: #999;
+      font-size: 11px;
+      font-weight: bold;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    .stepper li::before {
+      content: "";
+      position: absolute;
+      top: 13px;
+      right: 50%;
+      width: 100%;
+      height: 3px;
+      background: #e3e3e3;
+    }
+
+    .stepper li:first-child::before { display: none; }
+    .stepper li.is-done::before,
+    .stepper li.is-current::before { background: #06C755; }
+    .stepper li.is-done,
+    .stepper li.is-current { color: #067a34; }
+
+    .stepper-dot {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      width: 28px;
+      height: 28px;
+      border: 2px solid #d6d6d6;
+      border-radius: 50%;
+      background: #fff;
+      color: #999;
+      font-size: 13px;
+    }
+
+    .stepper li.is-current .stepper-dot {
+      border-color: #06C755;
+      background: #e9f9ef;
+      color: #067a34;
+      box-shadow: 0 0 0 4px rgba(6, 199, 85, 0.16);
+    }
+
+    .stepper li.is-done .stepper-dot {
+      border-color: #06C755;
+      background: #06C755;
+      color: transparent;
+    }
+
+    .stepper li.is-done .stepper-dot::after {
+      content: "✓";
+      position: absolute;
+      color: #fff;
+      font-size: 14px;
+    }
+
+    .req {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 8px;
+      border-radius: 4px;
+      background: #e5484d;
+      color: #fff;
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 1.6;
+      vertical-align: 2px;
+    }
+
+    label.question {
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .choice.is-selected,
+    .choice.is-date.is-selected {
+      border-color: #06C755;
+      background: #e6f8ec;
+      box-shadow: inset 0 0 0 1px #06C755;
+    }
+
+    .choice.is-selected .choice-date {
+      color: #067a34;
+      font-weight: bold;
+    }
+
+    .course-title-block:has(.choice.is-selected) { border-color: #06C755; }
+
+    .choice[hidden],
+    .course-title-block[hidden],
+    .course-group[hidden] { display: none; }
+
+    .choice.is-full {
+      background: #f5f5f5;
+      cursor: not-allowed;
+    }
+
+    .choice.is-full .choice-date,
+    .choice.is-full .course-weekday { color: #aaa; }
+
+    .choice > .seat-badge {
+      flex: 0 0 auto;
+      margin-left: auto;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .seat-badge.is-open { background: #e9f9ef; color: #067a34; }
+    .seat-badge.is-few { background: #f08c00; color: #fff; }
+    .seat-badge.is-full { background: #9e9e9e; color: #fff; }
+
+    .course-filter {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 14px;
+    }
+
+    .course-filter[hidden] { display: none; }
+
+    .course-filter-label {
+      width: 100%;
+      color: #555;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .filter-chip {
+      width: auto;
+      padding: 7px 14px;
+      border: 1px solid #cfd8d2;
+      border-radius: 999px;
+      background: #fff;
+      color: #333;
+      font-size: 14px;
+    }
+
+    .filter-chip[aria-pressed="true"] {
+      border-color: #06C755;
+      background: #06C755;
+      color: #fff;
+    }
+
+    .selected-count {
+      margin: 0 0 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #06C755;
+      color: #fff;
+      font-size: 14px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .selected-count[hidden] { display: none; }
+
+    .campus-preview-heading {
+      margin: 0 0 4px !important;
+      color: #067a34;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .email-suggest {
+      margin: -8px 0 16px;
+      padding: 10px 12px;
+      border: 1px solid #f5b400;
+      border-radius: 8px;
+      background: #fff7e0;
+      color: #4a3500;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .email-suggest[hidden] { display: none; }
+
+    .email-suggest-btn {
+      display: inline;
+      width: auto;
+      padding: 0;
+      background: none;
+      color: #0b62c4;
+      font-size: 14px;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+
+    .info-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 0 0 16px;
+      padding: 12px 14px;
+      border: 1px solid #b9d3f5;
+      border-radius: 8px;
+      background: #eef5ff;
+      color: #1d3a5f;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .info-box p { margin: 0; }
+    .info-box strong { font-size: 14px; word-break: break-all; }
+
+    .info-icon {
+      flex-shrink: 0;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+
+    .confirm-lead {
+      margin: -8px 0 16px;
+      color: #444;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    button.confirm-item { position: relative; }
+
+    .confirm-edit {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      color: #0b62c4;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .confirm-timeline {
+      position: relative;
+      padding-left: 18px;
+    }
+
+    .confirm-timeline::before {
+      content: "";
+      position: absolute;
+      top: 10px;
+      bottom: 10px;
+      left: 5px;
+      width: 2px;
+      background: #bfe8cc;
+    }
+
+    .confirm-timeline .confirm-course {
+      position: relative;
+      padding: 8px 12px;
+    }
+
+    .confirm-timeline .confirm-course::before {
+      content: "";
+      position: absolute;
+      top: 13px;
+      left: -18px;
+      box-sizing: border-box;
+      width: 12px;
+      height: 12px;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: #06C755;
+    }
+
+    .confirm-course-when {
+      display: block;
+      color: #222;
+      font-size: 15px;
+      font-weight: bold;
+      line-height: 1.4;
+    }
+
+    .confirm-course .confirm-course-title {
+      margin-top: 2px;
+      color: #444;
+      font-size: 14px;
+      font-weight: normal;
+    }
+
+    .next-btn::after,
+    #to-confirm-btn::after,
+    #submit-btn::after {
+      content: "→";
+      margin-left: 8px;
+    }
+
+    #edit-btn::before {
+      content: "←";
+      margin-right: 6px;
+    }
+
+    .next-btn:not(:disabled),
+    #to-confirm-btn { box-shadow: 0 3px 0 #04a045; }
+
+    #submit-btn {
+      padding: 17px;
+      font-size: 18px;
+      box-shadow: 0 4px 0 #04a045;
+    }
+
+    #submit-btn:disabled { box-shadow: none; }
+    #submit-btn:disabled::after { content: none; }
+
+    .next-btn:not(:disabled):active,
+    #to-confirm-btn:active,
+    #submit-btn:not(:disabled):active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #04a045;
+    }
+
     .pc-only { display: none; }
 
     #single-actions,
@@ -755,6 +1080,34 @@
       }
 
       .confirm-value { font-size: 16px; }
+
+      #apply-flow .stepper {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        margin: 0 -56px 24px;
+        padding: 14px 56px 12px;
+        border-bottom: 1px solid #eee;
+        background: #fff;
+      }
+
+      .stepper li {
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      #apply-form.is-single .step { scroll-margin-top: 96px; }
+
+      .stepper li:hover .stepper-dot { border-color: #06C755; }
+
+      button.confirm-item { grid-template-columns: 140px minmax(0, 1fr) auto; }
+
+      .confirm-edit {
+        position: static;
+        align-self: center;
+      }
+
+      #submit-btn { max-width: 420px; }
     }
   </style>
 </head>
@@ -779,23 +1132,25 @@
 
     <div id="apply-flow" style="display:none;">
       <h2>2027年度 春の無料体験講座</h2>
+      <ol id="stepper" class="stepper" aria-label="申込の進み具合">
+        <li data-phase="0"><span class="stepper-dot">1</span><span class="stepper-label">学年</span></li>
+        <li data-phase="1"><span class="stepper-dot">2</span><span class="stepper-label">校舎</span></li>
+        <li data-phase="2"><span class="stepper-dot">3</span><span class="stepper-label">講座</span></li>
+        <li data-phase="3"><span class="stepper-dot">4</span><span class="stepper-label">参加者情報</span></li>
+        <li data-phase="4"><span class="stepper-dot">5</span><span class="stepper-label">確認</span></li>
+      </ol>
       <form id="apply-form">
         <section class="step" data-step="1">
-          <p class="progress">1 / 7</p>
-          <p class="question">4月からの新学年を選んでください。</p>
+          <p class="question">4月からの新学年を選んでください。<span class="req">必須</span></p>
           <div id="grade-list"></div>
           <button type="button" class="next-btn" disabled>次へ進む</button>
         </section>
 
         <section class="step" data-step="2">
-          <p class="progress">2 / 7</p>
-          <p class="question">校舎を選んでください。</p>
+          <p class="question">校舎を選んでください。<span class="req">必須</span></p>
           <div id="campus-list"></div>
-          <button type="button" id="campus-preview-toggle" class="campus-preview-toggle" aria-expanded="false" hidden>
-            <span id="campus-preview-toggle-label">校舎住所を確認する</span>
-            <span id="campus-preview-toggle-icon" aria-hidden="true">＋</span>
-          </button>
           <div id="campus-preview" class="campus-preview" hidden>
+            <p class="campus-preview-heading">選択中の校舎</p>
             <p id="campus-preview-name" class="campus-preview-name"></p>
             <p id="campus-preview-postal" class="campus-preview-postal"></p>
             <p id="campus-preview-address" class="campus-preview-address"></p>
@@ -806,41 +1161,49 @@
         </section>
 
         <section class="step" data-step="3">
-          <p class="progress">3 / 7</p>
-          <p class="question is-centered">受講する無料体験講座を選んでください。</p>
-          <p class="hint is-readable">複数の講座に申し込み、参加できます。</p>
+          <p class="question">受講する無料体験講座を選んでください。<span class="req">必須</span></p>
+          <div class="multi-note">
+            <span class="multi-note-badge">複数OK</span>
+            <span class="multi-note-text"><strong>2つ以上の講座・日程に申し込めます。</strong><br>気になるものは、いくつでも選んでください。</span>
+          </div>
+          <div id="course-filter" class="course-filter" role="group" aria-label="講座で絞り込む" hidden></div>
+          <p id="course-selected-count" class="selected-count" hidden></p>
           <div id="course-list"></div>
           <button type="button" class="next-btn" disabled>次へ進む</button>
         </section>
 
         <section class="step" data-step="4">
-          <p class="progress">4 / 7</p>
-          <p class="question">参加者氏名を入力してください。</p>
+          <p class="progress">参加者情報 1 / 4</p>
+          <label class="question" for="participant">参加者氏名<span class="req">必須</span></label>
           <input type="text" id="participant" name="participant" maxlength="50" autocomplete="name" placeholder="例）ビーエン太郎">
           <button type="button" class="next-btn" disabled>次へ進む</button>
         </section>
 
         <section class="step" data-step="5">
-          <p class="progress">5 / 7</p>
-          <p class="question">学校名を入力してください。</p>
+          <p class="progress">参加者情報 2 / 4</p>
+          <label class="question" for="school">学校名<span class="req">必須</span></label>
           <input type="text" id="school" name="school" maxlength="80" autocomplete="organization" placeholder="例）〇〇中学校">
           <button type="button" class="next-btn" disabled>次へ進む</button>
         </section>
 
         <section class="step" data-step="6">
-          <p class="progress">6 / 7</p>
-          <p class="question">メールアドレスを入力してください。</p>
+          <p class="progress">参加者情報 3 / 4</p>
+          <label class="question" for="email">メールアドレス<span class="req">必須</span></label>
           <input type="email" id="email" name="email" maxlength="254" inputmode="email" autocomplete="email" placeholder="例）taro@example.com">
-          <p class="question">確認のため、もう一度入力してください。</p>
+          <p id="email-suggest" class="email-suggest" hidden></p>
+          <label class="question" for="email-confirm">メールアドレス（確認用）<span class="req">必須</span></label>
           <input type="email" id="email-confirm" name="email-confirm" maxlength="254" inputmode="email" autocomplete="off" placeholder="例）taro@example.com">
-          <p class="input-hint" id="email-hint">入力したメールアドレスに、申込内容を送信します。</p>
-          <p class="mail-from">申込内容の確認メールは、次のアドレスから届きます。<br><strong>keigo_fujiwara@waotech.jp</strong></p>
+          <p class="input-hint" id="email-hint">入力間違いがないか、ご確認ください。コピーして貼り付けることもできます。</p>
+          <div class="info-box">
+            <span class="info-icon" aria-hidden="true">✉</span>
+            <p>確認メールは <strong>keigo_fujiwara@waotech.jp</strong> から届きます。<br>受信設定をしている場合は、このアドレスからのメールを受け取れるようにしてください。</p>
+          </div>
           <button type="button" class="next-btn" disabled>次へ進む</button>
         </section>
 
         <section class="step" data-step="7">
-          <p class="progress">7 / 7</p>
-          <p class="question">電話番号を入力してください。</p>
+          <p class="progress">参加者情報 4 / 4</p>
+          <label class="question" for="phone">電話番号<span class="req">必須</span></label>
           <input type="tel" id="phone" name="phone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="例）090-1234-5678">
           <p class="input-hint">ハイフンあり・なし、どちらでも入力できます。</p>
           <button type="button" class="next-btn" disabled>確認画面へ</button>
@@ -852,10 +1215,13 @@
 
         <section class="step" data-step="8">
           <p class="question">申込内容の確認</p>
-          <p class="edit-hint">下の項目を<span class="sp-only">タップ</span><span class="pc-only">クリック</span>すると、<br>その内容を修正できます。</p>
-          <p class="mail-from">確認メールは <strong>keigo_fujiwara@waotech.jp</strong> から届きます。</p>
+          <p class="confirm-lead">内容をご確認のうえ、「この内容で申し込む」を押してください。<br>直したい項目は「変更する」から修正できます。</p>
           <div id="confirm-list"></div>
-          <button type="button" id="submit-btn">申込</button>
+          <div class="info-box">
+            <span class="info-icon" aria-hidden="true">✉</span>
+            <p>確認メールは <strong>keigo_fujiwara@waotech.jp</strong> から届きます。</p>
+          </div>
+          <button type="button" id="submit-btn">この内容で申し込む</button>
           <button type="button" id="edit-btn">入力画面に戻る</button>
         </section>
       </form>
@@ -927,12 +1293,7 @@
     function renderCampusPreview() {
       const campus = findCampus(selectedRadio("campus"));
       const preview = document.getElementById("campus-preview");
-      const toggle = document.getElementById("campus-preview-toggle");
-      toggle.hidden = !campus;
-      toggle.setAttribute("aria-expanded", "false");
-      document.getElementById("campus-preview-toggle-label").textContent = "校舎住所を確認する";
-      document.getElementById("campus-preview-toggle-icon").textContent = "＋";
-      preview.hidden = true;
+      preview.hidden = !campus;
       if (!campus) return;
       document.getElementById("campus-preview-name").textContent = campus.name;
       const postal = document.getElementById("campus-preview-postal");
@@ -947,23 +1308,11 @@
       mapLink.hidden = !campus.mapUrl;
     }
 
-    function toggleCampusPreview() {
-      const preview = document.getElementById("campus-preview");
-      const toggle = document.getElementById("campus-preview-toggle");
-      const willOpen = preview.hidden;
-      preview.hidden = !willOpen;
-      toggle.setAttribute("aria-expanded", String(willOpen));
-      document.getElementById("campus-preview-toggle-label").textContent =
-        willOpen ? "校舎住所を閉じる" : "校舎住所を確認する";
-      document.getElementById("campus-preview-toggle-icon").textContent = willOpen ? "−" : "＋";
-    }
-
     function selectedCourses() {
       const campus = findCampus(selectedRadio("campus"));
       if (!campus) return [];
-      return [...document.querySelectorAll("input[name='courses']:checked")]
-        .map(input => input.value)
-        .filter(value => campus.courses.some(course => course.label === value));
+      const checked = new Set([...document.querySelectorAll("input[name='courses']:checked")].map(input => input.value));
+      return campus.courses.filter(course => checked.has(course.label)).map(course => course.label);
     }
 
     function readForm() {
@@ -1010,8 +1359,64 @@
         hint.classList.add("is-alert");
         return;
       }
-      hint.textContent = "入力したメールアドレスに、申込内容を送信します。";
+      hint.textContent = "入力間違いがないか、ご確認ください。コピーして貼り付けることもできます。";
       hint.classList.remove("is-alert");
+    }
+
+    const KNOWN_MAIL_DOMAINS = [
+      "gmail.com", "yahoo.co.jp", "ymail.ne.jp", "icloud.com", "me.com", "outlook.com", "outlook.jp",
+      "hotmail.com", "hotmail.co.jp", "live.jp", "docomo.ne.jp", "ezweb.ne.jp", "au.com",
+      "softbank.ne.jp", "i.softbank.jp", "ymobile.ne.jp", "nifty.com", "biglobe.ne.jp", "ocn.ne.jp"
+    ];
+
+    function editDistance(a, b) {
+      const row = Array.from({ length: b.length + 1 }, (_, index) => index);
+      for (let i = 1; i <= a.length; i += 1) {
+        let previous = row[0];
+        row[0] = i;
+        for (let j = 1; j <= b.length; j += 1) {
+          const saved = row[j];
+          row[j] = Math.min(row[j] + 1, row[j - 1] + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+          previous = saved;
+        }
+      }
+      return row[b.length];
+    }
+
+    function suggestEmail(email) {
+      const at = email.lastIndexOf("@");
+      if (at <= 0) return "";
+      const domain = email.slice(at + 1);
+      if (domain.length < 4 || KNOWN_MAIL_DOMAINS.includes(domain)) return "";
+      let best = "";
+      let bestDistance = 3;
+      KNOWN_MAIL_DOMAINS.forEach(known => {
+        const distance = editDistance(domain, known);
+        if (distance < bestDistance) {
+          best = known;
+          bestDistance = distance;
+        }
+      });
+      return best ? `${email.slice(0, at)}@${best}` : "";
+    }
+
+    function updateEmailSuggestion() {
+      const box = document.getElementById("email-suggest");
+      const suggestion = suggestEmail(normalizeEmail(document.getElementById("email").value));
+      box.replaceChildren();
+      box.hidden = !suggestion;
+      if (!suggestion) return;
+      const apply = document.createElement("button");
+      apply.type = "button";
+      apply.className = "email-suggest-btn";
+      apply.textContent = suggestion;
+      apply.addEventListener("click", () => {
+        const input = document.getElementById("email");
+        input.value = suggestion;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        document.getElementById("email-confirm").focus();
+      });
+      box.append("もしかして ", apply, " ですか？（押すと直せます）");
     }
 
     function isPhoneValid(value) {
@@ -1045,8 +1450,53 @@
       7: "※ 10桁または11桁で入力してください。"
     };
 
+    const PHASE_STEPS = [[1], [2], [3], [4, 5, 6, 7], [8]];
+    let currentPhase = 0;
+    let activeCourseTag = "";
+
     function isSinglePage() {
       return Boolean(window.matchMedia) && window.matchMedia(SINGLE_PAGE_QUERY).matches;
+    }
+
+    function phaseOfStep(stepNumber) {
+      return Math.max(PHASE_STEPS.findIndex(steps => steps.includes(stepNumber)), 0);
+    }
+
+    function updateStepper(phase) {
+      if (typeof phase === "number") currentPhase = phase;
+      document.querySelectorAll("#stepper li").forEach(item => {
+        const index = Number(item.dataset.phase);
+        const done = index < 4 && PHASE_STEPS[index].every(isStepValid);
+        item.classList.toggle("is-current", index === currentPhase);
+        item.classList.toggle("is-done", done && index !== currentPhase);
+        if (index === currentPhase) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+      });
+    }
+
+    function phaseInView() {
+      const scroller = document.scrollingElement || document.documentElement;
+      if (window.innerHeight + window.scrollY >= scroller.scrollHeight - 4) return 3;
+      let phase = 0;
+      INPUT_STEPS.forEach(stepNumber => {
+        if (stepElement(stepNumber).getBoundingClientRect().top <= 160) phase = phaseOfStep(stepNumber);
+      });
+      return phase;
+    }
+
+    function jumpToPhase(phase) {
+      if (!isSinglePage()) return;
+      const confirming = document.getElementById("apply-form").classList.contains("is-confirming");
+      if (phase === 4) {
+        if (!confirming) goConfirmFromSinglePage();
+        return;
+      }
+      const stepNumber = PHASE_STEPS[phase][0];
+      if (confirming) {
+        showStep(stepNumber);
+        return;
+      }
+      stepElement(stepNumber).scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function stepElement(stepNumber) {
@@ -1090,6 +1540,7 @@
       if (!step) return;
       const stepNumber = Number(step.dataset.step);
       if (step.classList.contains("has-error") && isStepValid(stepNumber)) setFieldError(stepNumber, false);
+      updateStepper();
       const nextBtn = step.querySelector(".next-btn");
       if (!nextBtn) return;
       nextBtn.disabled = !isStepValid(stepNumber);
@@ -1109,7 +1560,10 @@
       const weekday = document.createElement("span");
       weekday.className = `course-weekday ${course.weekdayClass}`;
       weekday.textContent = course.weekdayLabel;
-      container.append(`${course.dateText}（`, weekday, `）${course.timeText}`);
+      const time = document.createElement("span");
+      time.className = "course-time";
+      time.textContent = course.timeText;
+      container.append(`${course.dateText}（`, weekday, "）", time);
     }
 
     function createChoice(type, name, value, checked, course) {
@@ -1122,11 +1576,20 @@
       input.checked = Boolean(checked);
       if (input.checked) label.classList.add("is-selected");
       const text = document.createElement("span");
+      let badge = null;
       if (course) {
         label.classList.add("is-date");
-        input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText}`);
+        label.dataset.tags = courseTags(course).join("\n");
+        badge = seatBadge(course);
+        input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText} ${badge.textContent}`);
         text.className = "choice-date";
         appendStyledDatetime(text, course);
+        if (course.status === "full") {
+          input.checked = false;
+          input.disabled = true;
+          label.classList.remove("is-selected");
+          label.classList.add("is-full");
+        }
       } else {
         text.textContent = value;
       }
@@ -1143,10 +1606,80 @@
           renderCampusPreview();
           if (isSinglePage()) syncCoursesForCampus();
         }
+        if (name === "courses") updateSelectedCount();
         refreshNav(label.closest(".step"));
       });
       label.append(input, text);
+      if (badge) label.append(badge);
       return label;
+    }
+
+    function courseTags(course) {
+      return Array.isArray(course.tags) && course.tags.length > 0 ? course.tags : [course.title];
+    }
+
+    function seatBadge(course) {
+      const badge = document.createElement("span");
+      badge.className = "seat-badge";
+      if (course.status === "full") {
+        badge.classList.add("is-full");
+        badge.textContent = "満席";
+      } else if (course.status === "few") {
+        badge.classList.add("is-few");
+        badge.textContent = `残り${course.remaining}席`;
+      } else {
+        badge.classList.add("is-open");
+        badge.textContent = "受付中";
+      }
+      return badge;
+    }
+
+    function updateSelectedCount() {
+      const count = selectedCourses().length;
+      const element = document.getElementById("course-selected-count");
+      element.hidden = count === 0;
+      element.textContent = `✓ ${count}件 選択中`;
+    }
+
+    function renderCourseFilter(campus) {
+      const box = document.getElementById("course-filter");
+      box.replaceChildren();
+      const tags = campus ? [...new Set(campus.courses.flatMap(courseTags))] : [];
+      if (!tags.includes(activeCourseTag)) activeCourseTag = "";
+      box.hidden = tags.length < 2;
+      if (box.hidden) return;
+      const caption = document.createElement("span");
+      caption.className = "course-filter-label";
+      caption.textContent = "講座で絞り込む";
+      box.append(caption);
+      ["", ...tags].forEach(tag => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "filter-chip";
+        chip.textContent = tag || "すべて";
+        chip.setAttribute("aria-pressed", String(tag === activeCourseTag));
+        chip.addEventListener("click", () => {
+          activeCourseTag = tag;
+          box.querySelectorAll(".filter-chip").forEach(item => {
+            item.setAttribute("aria-pressed", String(item === chip));
+          });
+          applyCourseFilter();
+        });
+        box.append(chip);
+      });
+    }
+
+    function applyCourseFilter() {
+      const list = document.getElementById("course-list");
+      list.querySelectorAll(".choice.is-date").forEach(choice => {
+        choice.hidden = Boolean(activeCourseTag) && !choice.dataset.tags.split("\n").includes(activeCourseTag);
+      });
+      list.querySelectorAll(".course-title-block").forEach(block => {
+        block.hidden = !block.querySelector(".choice.is-date:not([hidden])");
+      });
+      list.querySelectorAll(".course-group").forEach(group => {
+        group.hidden = !group.querySelector(".choice.is-date:not([hidden])");
+      });
     }
 
     function clearCourseSelections() {
@@ -1171,6 +1704,8 @@
       const keep = new Set(selectedCourses());
       const list = document.getElementById("course-list");
       list.replaceChildren();
+      renderCourseFilter(campus);
+      updateSelectedCount();
       if (!campus || campus.courses.length === 0) {
         const note = document.createElement("p");
         note.className = "hint";
@@ -1197,7 +1732,7 @@
         const toggle = document.createElement("button");
         toggle.type = "button";
         toggle.className = "course-group-toggle";
-        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-expanded", "true");
         const title = document.createElement("span");
         const time = document.createElement("span");
         time.className = `course-group-time ${group.timeClass}`;
@@ -1206,22 +1741,16 @@
         const icon = document.createElement("span");
         icon.className = "course-group-icon";
         icon.setAttribute("aria-hidden", "true");
-        icon.textContent = "＋";
+        icon.textContent = "−";
         toggle.append(title, icon);
         const options = document.createElement("div");
         options.className = "course-group-options";
-        options.hidden = true;
         groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
           const block = document.createElement("div");
           block.className = "course-title-block";
           const heading = document.createElement("p");
           heading.className = "course-title-name";
-          const headingText = document.createElement("span");
-          headingText.textContent = courseTitle;
-          const count = document.createElement("span");
-          count.className = "course-title-count";
-          count.textContent = `${sameTitleCourses.length}日程`;
-          heading.append(headingText, count);
+          heading.textContent = courseTitle;
           const dates = document.createElement("div");
           dates.className = "course-date-list";
           sameTitleCourses.forEach(course => {
@@ -1230,11 +1759,6 @@
           block.append(heading, dates);
           options.appendChild(block);
         });
-        if (isSinglePage() || courses.some(course => keep.has(course.label))) {
-          options.hidden = false;
-          toggle.setAttribute("aria-expanded", "true");
-          icon.textContent = "−";
-        }
         toggle.addEventListener("click", () => {
           const willOpen = options.hidden;
           options.hidden = !willOpen;
@@ -1244,6 +1768,8 @@
         section.append(toggle, options);
         list.appendChild(section);
       });
+      applyCourseFilter();
+      updateSelectedCount();
       refreshNav(document.querySelector(".step[data-step='3']"));
     }
 
@@ -1253,19 +1779,13 @@
         const course = campus && campus.courses.find(item => item.label === label);
         const block = document.createElement("span");
         block.className = "confirm-course";
+        const when = document.createElement("span");
+        when.className = "confirm-course-when";
+        if (course) appendStyledDatetime(when, course);
         const title = document.createElement("span");
         title.className = "confirm-course-title";
         title.textContent = course ? course.title : label;
-        const datetime = document.createElement("span");
-        datetime.className = "confirm-course-datetime";
-        if (course && course.datetime) {
-          const datetimeLabel = document.createElement("span");
-          datetimeLabel.className = "confirm-course-datetime-label";
-          datetimeLabel.textContent = "日時";
-          datetime.append(datetimeLabel);
-          appendStyledDatetime(datetime, course);
-        }
-        block.append(title, datetime);
+        block.append(when, title);
         container.appendChild(block);
       });
     }
@@ -1292,9 +1812,17 @@
         labelEl.textContent = label;
         const valueEl = document.createElement("span");
         valueEl.className = "confirm-value";
-        if (stepNumber === 3) appendCourseLines(valueEl, data.courses);
-        else valueEl.textContent = value;
-        button.append(labelEl, valueEl);
+        if (stepNumber === 3) {
+          valueEl.classList.add("confirm-timeline");
+          appendCourseLines(valueEl, data.courses);
+        } else {
+          valueEl.textContent = value;
+        }
+        const edit = document.createElement("span");
+        edit.className = "confirm-edit";
+        edit.textContent = "✎ 変更する";
+        button.setAttribute("aria-label", `${label}を変更する`);
+        button.append(labelEl, valueEl, edit);
         button.addEventListener("click", () => {
           returnToConfirm = true;
           showStep(stepNumber);
@@ -1330,6 +1858,7 @@
       const form = document.getElementById("apply-form");
       form.classList.toggle("is-single", single);
       form.classList.toggle("is-confirming", single && stepNumber === 8);
+      updateStepper(phaseOfStep(stepNumber));
       if (single) {
         showSinglePage(stepNumber);
         return;
@@ -1396,7 +1925,9 @@
       document.getElementById("apply-form").reset();
       const submitButton = document.getElementById("submit-btn");
       submitButton.disabled = false;
-      submitButton.textContent = "申込";
+      submitButton.textContent = "この内容で申し込む";
+      activeCourseTag = "";
+      document.getElementById("email-suggest").hidden = true;
       document.querySelectorAll(".choice.is-selected").forEach(choice => {
         choice.classList.remove("is-selected");
       });
@@ -1411,7 +1942,7 @@
       hideSending();
       const button = document.getElementById("submit-btn");
       button.disabled = false;
-      button.textContent = "申込";
+      button.textContent = "この内容で申し込む";
       showError(message);
     }
 
@@ -1490,9 +2021,22 @@
       });
       ["participant", "school", "email", "email-confirm", "phone"].forEach(id => {
         document.getElementById(id).addEventListener("input", event => {
+          if (id === "email") updateEmailSuggestion();
           refreshNav(event.target.closest(".step"));
         });
       });
+      document.querySelectorAll("#stepper li").forEach(item => {
+        item.addEventListener("click", () => jumpToPhase(Number(item.dataset.phase)));
+      });
+      let stepperFrame = 0;
+      window.addEventListener("scroll", () => {
+        if (stepperFrame || !isSinglePage() || !isShown("apply-flow")) return;
+        if (document.getElementById("apply-form").classList.contains("is-confirming")) return;
+        stepperFrame = requestAnimationFrame(() => {
+          stepperFrame = 0;
+          updateStepper(phaseInView());
+        });
+      }, { passive: true });
       document.getElementById("apply-form").addEventListener("submit", event => event.preventDefault());
       document.getElementById("submit-btn").addEventListener("click", submitApplication);
       document.getElementById("to-confirm-btn").addEventListener("click", goConfirmFromSinglePage);
@@ -1515,7 +2059,6 @@
         document.getElementById("apply-flow").style.display = "block";
         showStep(1);
       });
-      document.getElementById("campus-preview-toggle").addEventListener("click", toggleCampusPreview);
       document.getElementById("restart-btn").addEventListener("click", resetForm);
       document.getElementById("back-btn").addEventListener("click", closeApplication);
       document.addEventListener("keydown", handleEnterKey);

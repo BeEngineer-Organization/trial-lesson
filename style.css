@@ -349,11 +349,37 @@ h2 {
   margin-bottom: 4px;
 }
 
-.course-title-name {
+.multi-note {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  background: #fff7e0;
+  border: 2px solid #f5b400;
+  border-radius: 10px;
+  color: #4a3500;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.multi-note-badge {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #f08c00;
+  color: #fff;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.multi-note-text strong {
+  color: #222;
+  font-size: 16px;
+}
+
+.course-title-name {
   margin: 0;
   padding: 12px 14px;
   background: #eaf8ee;
@@ -362,13 +388,6 @@ h2 {
   font-size: 17px;
   font-weight: bold;
   line-height: 1.4;
-}
-
-.course-title-count {
-  flex-shrink: 0;
-  color: #4f7a5b;
-  font-size: 12px;
-  font-weight: bold;
 }
 
 .course-date-list {

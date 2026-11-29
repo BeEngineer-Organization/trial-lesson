@@ -370,12 +370,7 @@ function renderCourses() {
       block.className = "course-title-block";
       const heading = document.createElement("p");
       heading.className = "course-title-name";
-      const headingText = document.createElement("span");
-      headingText.textContent = courseTitle;
-      const count = document.createElement("span");
-      count.className = "course-title-count";
-      count.textContent = `${sameTitleCourses.length}日程`;
-      heading.append(headingText, count);
+      heading.textContent = courseTitle;
       const dates = document.createElement("div");
       dates.className = "course-date-list";
       sameTitleCourses.forEach(course => {
