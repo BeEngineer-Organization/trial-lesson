@@ -100,8 +100,18 @@ function formatCourse(course) {
     timeText,
     datetime,
     durationMinutes,
-    label: `${course.title} ${datetime}`
+    label: `${course.title} ${datetime}`,
+    date: course.date
   };
+}
+
+function removeClosedCourses(campusName) {
+  const campus = findCampus(campusName);
+  if (!campus) return [];
+  const closed = campus.courses.filter(course => !isCourseOpen(course.date, 2));
+  if (closed.length === 0) return [];
+  campus.courses = campus.courses.filter(course => isCourseOpen(course.date, 2));
+  return closed;
 }
 
 const LINE_URLS = {
@@ -827,6 +837,14 @@ async function submitApplication() {
               : !data.school ? 5
                 : 6
     );
+    return;
+  }
+
+  const closedSelected = removeClosedCourses(data.campus).filter(course => data.courses.includes(course.label));
+  if (closedSelected.length > 0) {
+    const remaining = readForm().courses;
+    showStep(remaining.length > 0 ? 7 : 3);
+    showError(`${closedSelected.map(course => `「${course.title} ${course.datetime}」`).join("、")}は、開催2日前のため申込受付を終了しました。${remaining.length > 0 ? "内容を確認して、もう一度お申し込みください。" : "ほかの日程を選んでください。"}`);
     return;
   }
 

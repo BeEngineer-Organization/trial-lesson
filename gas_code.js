@@ -7,6 +7,7 @@
 // スクリプト プロパティ LINE_CHANNEL_ACCESS_TOKEN にチャネルアクセストークンを設定する。
 // 友だち追加時のカードのボタンは、このLIFFを開く。
 var LIFF_URL = "https://liff.line.me/2011967447-JLPxTrfL";
+var CLOSE_DAYS_BEFORE = 2;
 var HEADERS = ["送信日時", "新学年", "校舎", "講座名", "日時", "参加者氏名", "学校名", "電話番号", "LINE表示名"];
 
 function doGet(e) {
@@ -63,6 +64,14 @@ function saveApplication(data) {
   if (!data || !data.name || !data.campus) {
     return { status: "error", lineSent: false, message: "申込内容が不足しているため、保存できませんでした。" };
   }
+  var closed = closedCourses(data);
+  if (closed.length > 0) {
+    return {
+      status: "error",
+      lineSent: false,
+      message: closed.map(function(course) { return "「" + course + "」"; }).join("、") + "は、開催2日前のため申込受付を終了しました。"
+    };
+  }
   if (!data.lineName && data.userId) {
     data.lineName = getLineDisplayName(data.userId);
   }
@@ -77,6 +86,28 @@ function saveApplication(data) {
     lineMessage = "LINEのユーザーIDを取得できなかったため、公式アカウントから送れませんでした。";
   }
   return { status: "success", lineSent: lineSent, message: lineMessage };
+}
+
+function closedCourses(data) {
+  var courses = splitCourseLines(data.courseTitles, data.courseDatetimes, data.courses);
+  var closed = [];
+  for (var i = 0; i < courses.datetimes.length; i++) {
+    if (isClosedDatetime(courses.datetimes[i])) {
+      closed.push(String(courses.titles[i] || "") + " " + courses.datetimes[i]);
+    }
+  }
+  return closed;
+}
+
+function isClosedDatetime(text) {
+  var match = String(text || "").match(/^(\d{1,2})月(\d{1,2})日/);
+  if (!match) return false;
+  var today = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-M-d").split("-").map(Number);
+  var month = Number(match[1]);
+  var day = Number(match[2]);
+  var year = today[0] + (month < today[1] - 6 ? 1 : 0);
+  var daysUntil = (Date.UTC(year, month - 1, day) - Date.UTC(today[0], today[1] - 1, today[2])) / 86400000;
+  return daysUntil <= CLOSE_DAYS_BEFORE;
 }
 
 function lineBotInfo() {
