@@ -69,6 +69,9 @@ var LINE_URLS = {
   "飯田橋校": "https://line.me/R/ti/p/@028tlecq?oat_content=url&ts=07221501&openQrModal=true",
   "首里校": "https://line.me/R/ti/p/@153tdlvg?ts=07221502&oat_content=url&openQrModal=true"
 };
+var MAP_URLS = {
+  "飯田橋校": "https://www.google.com/maps?ll=35.698746,139.74434&z=15&t=m&hl=ja&gl=JP&mapclient=embed&cid=12377484610677427337"
+};
 
 function doGet() {
   var template = HtmlService.createTemplateFromFile("Index");
@@ -1080,9 +1083,9 @@ function buildCampuses(freshSeats) {
       postalCode: campus.zip || "",
       address: address,
       access: access,
-      mapUrl: address
+      mapUrl: MAP_URLS[campus.name] || (address
         ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(mapQuery)
-        : "",
+        : ""),
       courses: courses.filter(function(course) {
         return isCourseOpen(course.date, 2);
       }).map(function(course) {

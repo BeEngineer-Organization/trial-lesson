@@ -121,6 +121,10 @@ const LINE_URLS = {
   "首里校": "https://line.me/R/ti/p/@153tdlvg?ts=07221502&oat_content=url&openQrModal=true"
 };
 
+const MAP_URLS = {
+  "飯田橋校": "https://www.google.com/maps?ll=35.698746,139.74434&z=15&t=m&hl=ja&gl=JP&mapclient=embed&cid=12377484610677427337"
+};
+
 function scheduleDate(year, value) {
   const parts = String(value || "").split("/");
   if (parts.length !== 2) return "";
@@ -164,9 +168,9 @@ async function loadCampuses() {
       postalCode: campus.zip || "",
       address,
       access,
-      mapUrl: address
+      mapUrl: MAP_URLS[campus.name] || (address
         ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${campus.zip || ""} ${address}`.trim())
-        : "",
+        : ""),
       courses
     };
   }).filter(campus => campus.name && campus.courses.length > 0);
