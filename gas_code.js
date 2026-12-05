@@ -85,6 +85,7 @@ function saveApplication(data) {
     data.lineName = getLineDisplayName(data.userId);
   }
   appendApplication(data);
+  notifyLineApplication_(data);
   var lineSent = false;
   var lineMessage = "";
   if (data.deliverLine && data.userId) {

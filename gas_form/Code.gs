@@ -167,6 +167,7 @@ function submitToGoogleForm(data) {
     var sheet = responseSheet(form);
     appendCourseRows(sheet, check.value);
     CacheService.getScriptCache().remove(SEAT_CACHE_KEY);
+    notifyMailApplication_(check.value);
     var mailResult = deliverConfirmationMail(check.value);
     return { ok: true, mailSent: mailResult.ok, message: mailResult.message };
   } catch (error) {
