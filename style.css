@@ -390,6 +390,20 @@ h2 {
   line-height: 1.4;
 }
 
+.single-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid #f08c00;
+  border-radius: 999px;
+  background: #fff;
+  color: #c76a00;
+  font-size: 12px;
+  font-weight: bold;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
 .course-date-list {
   padding: 10px 10px 2px;
 }

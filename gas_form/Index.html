@@ -340,6 +340,20 @@
       line-height: 1.4;
     }
 
+    .single-badge {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 2px 8px;
+      border: 1px solid #f08c00;
+      border-radius: 999px;
+      background: #fff;
+      color: #c76a00;
+      font-size: 12px;
+      font-weight: bold;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
     .course-date-list { padding: 10px 10px 2px; }
 
     .choice.is-date {
@@ -1453,6 +1467,7 @@
     const PHASE_STEPS = [[1], [2], [3], [4, 5, 6, 7], [8]];
     let currentPhase = 0;
     let activeCourseTag = "";
+    const SINGLE_CHOICE_MINUTES = 60;
 
     function isSinglePage() {
       return Boolean(window.matchMedia) && window.matchMedia(SINGLE_PAGE_QUERY).matches;
@@ -1601,6 +1616,7 @@
           label.classList.add("is-selected");
         } else {
           label.classList.toggle("is-selected", input.checked);
+          if (input.checked) uncheckSameTitleSiblings(label);
         }
         if (name === "campus") {
           renderCampusPreview();
@@ -1612,6 +1628,16 @@
       label.append(input, text);
       if (badge) label.append(badge);
       return label;
+    }
+
+    function uncheckSameTitleSiblings(label) {
+      const block = label.closest(".course-title-block.is-single");
+      if (!block) return;
+      block.querySelectorAll(".choice").forEach(choice => {
+        if (choice === label) return;
+        choice.querySelector("input").checked = false;
+        choice.classList.remove("is-selected");
+      });
     }
 
     function courseTags(course) {
@@ -1746,15 +1772,25 @@
         const options = document.createElement("div");
         options.className = "course-group-options";
         groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
+          const single = group.durationMinutes === SINGLE_CHOICE_MINUTES;
           const block = document.createElement("div");
-          block.className = "course-title-block";
+          block.className = single ? "course-title-block is-single" : "course-title-block";
           const heading = document.createElement("p");
           heading.className = "course-title-name";
           heading.textContent = courseTitle;
+          if (single) {
+            const badge = document.createElement("span");
+            badge.className = "single-badge";
+            badge.textContent = "1日程のみ";
+            heading.append(badge);
+          }
           const dates = document.createElement("div");
           dates.className = "course-date-list";
+          let kept = false;
           sameTitleCourses.forEach(course => {
-            dates.appendChild(createChoice("checkbox", "courses", course.label, keep.has(course.label), course));
+            const keepThis = keep.has(course.label) && !(single && kept);
+            if (keepThis) kept = true;
+            dates.appendChild(createChoice("checkbox", "courses", course.label, keepThis, course));
           });
           block.append(heading, dates);
           options.appendChild(block);

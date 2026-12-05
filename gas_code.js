@@ -8,6 +8,7 @@
 // 友だち追加時のカードのボタンは、このLIFFを開く。
 var LIFF_URL = "https://liff.line.me/2011967447-JLPxTrfL";
 var CLOSE_DAYS_BEFORE = 2;
+var SINGLE_CHOICE_MINUTES = 60;
 var HEADERS = ["送信日時", "新学年", "校舎", "講座名", "日時", "参加者氏名", "学校名", "電話番号", "LINE表示名"];
 
 function doGet(e) {
@@ -72,6 +73,14 @@ function saveApplication(data) {
       message: closed.map(function(course) { return "「" + course + "」"; }).join("、") + "は、開催2日前のため申込受付を終了しました。"
     };
   }
+  var duplicated = duplicatedSingleCourses(data);
+  if (duplicated.length > 0) {
+    return {
+      status: "error",
+      lineSent: false,
+      message: duplicated.map(function(title) { return "「" + title + "」"; }).join("、") + "は、1つの日程だけ選んでください。"
+    };
+  }
   if (!data.lineName && data.userId) {
     data.lineName = getLineDisplayName(data.userId);
   }
@@ -97,6 +106,25 @@ function closedCourses(data) {
     }
   }
   return closed;
+}
+
+function duplicatedSingleCourses(data) {
+  var courses = splitCourseLines(data.courseTitles, data.courseDatetimes, data.courses);
+  var counts = {};
+  var duplicated = [];
+  for (var i = 0; i < courses.datetimes.length; i++) {
+    if (courseMinutes(courses.datetimes[i]) !== SINGLE_CHOICE_MINUTES) continue;
+    var title = String(courses.titles[i] || "");
+    counts[title] = (counts[title] || 0) + 1;
+    if (counts[title] === 2) duplicated.push(title);
+  }
+  return duplicated;
+}
+
+function courseMinutes(text) {
+  var match = String(text || "").match(/(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})/);
+  if (!match) return 0;
+  return (Number(match[3]) * 60 + Number(match[4])) - (Number(match[1]) * 60 + Number(match[2]));
 }
 
 function isClosedDatetime(text) {

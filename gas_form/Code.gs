@@ -69,6 +69,8 @@ var LINE_URLS = {
   "飯田橋校": "https://line.me/R/ti/p/@028tlecq?oat_content=url&ts=07221501&openQrModal=true",
   "首里校": "https://line.me/R/ti/p/@153tdlvg?ts=07221502&oat_content=url&openQrModal=true"
 };
+var VISIBLE_MONTHS = [2];
+var SINGLE_CHOICE_MINUTES = 60;
 var MAP_URLS = {
   "飯田橋校": "https://www.google.com/maps?ll=35.698746,139.74434&z=15&t=m&hl=ja&gl=JP&mapclient=embed&cid=12377484610677427337"
 };
@@ -706,6 +708,19 @@ function validateApplication(data) {
   if (courses.length === 0) {
     return { ok: false, message: "受講する無料体験講座を選び直してください。" };
   }
+  var singleCounts = {};
+  var duplicated = [];
+  courses.forEach(function(course) {
+    if (!course.single) return;
+    singleCounts[course.title] = (singleCounts[course.title] || 0) + 1;
+    if (singleCounts[course.title] === 2) duplicated.push(course.title);
+  });
+  if (duplicated.length > 0) {
+    return {
+      ok: false,
+      message: duplicated.map(function(title) { return "「" + title + "」"; }).join("、") + "は、1つの日程だけ選んでください。"
+    };
+  }
   var full = courses.filter(function(course) { return course.full; });
   if (full.length > 0) {
     return {
@@ -1008,7 +1023,8 @@ function uniqueCourses(values, campus) {
       title: course.title,
       datetime: course.datetime,
       label: label,
-      full: course.status === "full"
+      full: course.status === "full",
+      single: course.durationMinutes === SINGLE_CHOICE_MINUTES
     });
   }
   if (Array.isArray(values) && values.length !== courses.length) return [];
@@ -1030,6 +1046,11 @@ function campusNames() {
   }).map(function(campus) {
     return campus.name;
   });
+}
+
+function isVisibleItem(item) {
+  var month = Number(String(item.date || "").split("/")[0]);
+  return !item.hidden && VISIBLE_MONTHS.indexOf(month) !== -1;
 }
 
 function scheduleDate(year, value) {
@@ -1057,7 +1078,7 @@ function buildCampuses(freshSeats) {
     var access = Array.isArray(campus.access) ? campus.access.filter(Boolean).join(" ") : "";
     var courses = [];
     items.forEach(function(item) {
-      if (item.campus !== campus.key) return;
+      if (item.campus !== campus.key || !isVisibleItem(item)) return;
       var time = String(item.time || "").split("-");
       var date = scheduleDate(year, item.date);
       var tags = (item.events || []).map(function(event) {

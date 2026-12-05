@@ -125,6 +125,14 @@ const MAP_URLS = {
   "飯田橋校": "https://www.google.com/maps?ll=35.698746,139.74434&z=15&t=m&hl=ja&gl=JP&mapclient=embed&cid=12377484610677427337"
 };
 
+const VISIBLE_MONTHS = [2];
+const SINGLE_CHOICE_MINUTES = 60;
+
+function isVisibleItem(item) {
+  const month = Number(String(item.date || "").split("/")[0]);
+  return !item.hidden && VISIBLE_MONTHS.includes(month);
+}
+
 function scheduleDate(year, value) {
   const parts = String(value || "").split("/");
   if (parts.length !== 2) return "";
@@ -147,7 +155,7 @@ async function loadCampuses() {
   CAMPUSES = (schedule.campuses || []).filter(campus => !campus.hidden && !removedCampuses.has(campus.name)).map(campus => {
     const address = Array.isArray(campus.address) ? campus.address.filter(Boolean).join(" ") : "";
     const access = Array.isArray(campus.access) ? campus.access.filter(Boolean).join(" ") : "";
-    const courses = items.filter(item => item.campus === campus.key).map(item => {
+    const courses = items.filter(item => item.campus === campus.key && isVisibleItem(item)).map(item => {
       const time = String(item.time || "").split("-");
       const date = scheduleDate(year, item.date);
       const title = (item.events || []).map(event => event.name).filter(Boolean).join("・");
@@ -301,12 +309,31 @@ function createChoice(type, name, value, checked, course) {
       label.classList.add("is-selected");
     } else {
       label.classList.toggle("is-selected", input.checked);
+      if (input.checked) uncheckSameTitleSiblings(label);
     }
     if (name === "campus") renderCampusPreview();
     refreshNav(label.closest(".step"));
   });
   label.append(input, text);
   return label;
+}
+
+function uncheckSameTitleSiblings(label) {
+  const block = label.closest(".course-title-block.is-single");
+  if (!block) return;
+  block.querySelectorAll(".choice").forEach(choice => {
+    if (choice === label) return;
+    choice.querySelector("input").checked = false;
+    choice.classList.remove("is-selected");
+  });
+}
+
+function singleChoiceViolations(courses) {
+  const counts = new Map();
+  courses.filter(course => course.durationMinutes === SINGLE_CHOICE_MINUTES).forEach(course => {
+    counts.set(course.title, (counts.get(course.title) || 0) + 1);
+  });
+  return [...counts].filter(([, count]) => count > 1).map(([title]) => title);
 }
 
 function appendStyledDatetime(container, course) {
@@ -380,15 +407,25 @@ function renderCourses() {
     options.className = "course-group-options";
     options.hidden = true;
     groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
+      const single = group.durationMinutes === SINGLE_CHOICE_MINUTES;
       const block = document.createElement("div");
-      block.className = "course-title-block";
+      block.className = single ? "course-title-block is-single" : "course-title-block";
       const heading = document.createElement("p");
       heading.className = "course-title-name";
       heading.textContent = courseTitle;
+      if (single) {
+        const badge = document.createElement("span");
+        badge.className = "single-badge";
+        badge.textContent = "1日程のみ";
+        heading.append(badge);
+      }
       const dates = document.createElement("div");
       dates.className = "course-date-list";
+      let kept = false;
       sameTitleCourses.forEach(course => {
-        dates.appendChild(createChoice("checkbox", "courses", course.label, keep.has(course.label), course));
+        const keepThis = keep.has(course.label) && !(single && kept);
+        if (keepThis) kept = true;
+        dates.appendChild(createChoice("checkbox", "courses", course.label, keepThis, course));
       });
       block.append(heading, dates);
       options.appendChild(block);
@@ -841,6 +878,14 @@ async function submitApplication() {
               : !data.school ? 5
                 : 6
     );
+    return;
+  }
+
+  const campus = findCampus(data.campus);
+  const duplicated = campus ? singleChoiceViolations(campus.courses.filter(course => data.courses.includes(course.label))) : [];
+  if (duplicated.length > 0) {
+    showStep(3);
+    showError(`${duplicated.map(title => `「${title}」`).join("、")}は、1つの日程だけ選んでください。`);
     return;
   }
 
