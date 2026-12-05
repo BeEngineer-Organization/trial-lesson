@@ -72,6 +72,8 @@ var LINE_URLS = {
 var VISIBLE_MONTHS = [2];
 var SINGLE_CHOICE_MINUTES = 60;
 var MAP_URLS = {
+  "京大本校": "https://www.google.com/maps?cid=5184591243861182797&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF",
+  "梅田校": "https://www.google.com/maps?cid=9756492925739096344&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF",
   "飯田橋校": "https://www.google.com/maps?ll=35.698746,139.74434&z=15&t=m&hl=ja&gl=JP&mapclient=embed&cid=12377484610677427337"
 };
 
