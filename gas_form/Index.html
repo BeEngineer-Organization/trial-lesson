@@ -1754,7 +1754,7 @@
         const toggle = document.createElement("button");
         toggle.type = "button";
         toggle.className = "course-group-toggle";
-        toggle.setAttribute("aria-expanded", "true");
+        toggle.setAttribute("aria-expanded", "false");
         const title = document.createElement("span");
         const time = document.createElement("span");
         time.className = `course-group-time ${group.timeClass}`;
@@ -1763,10 +1763,11 @@
         const icon = document.createElement("span");
         icon.className = "course-group-icon";
         icon.setAttribute("aria-hidden", "true");
-        icon.textContent = "−";
+        icon.textContent = "＋";
         toggle.append(title, icon);
         const options = document.createElement("div");
         options.className = "course-group-options";
+        options.hidden = true;
         groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
           const single = group.durationMinutes === SINGLE_CHOICE_MINUTES;
           const block = document.createElement("div");
@@ -1791,6 +1792,11 @@
           block.append(heading, dates);
           options.appendChild(block);
         });
+        if (courses.some(course => keep.has(course.label))) {
+          options.hidden = false;
+          toggle.setAttribute("aria-expanded", "true");
+          icon.textContent = "−";
+        }
         toggle.addEventListener("click", () => {
           const willOpen = options.hidden;
           options.hidden = !willOpen;
