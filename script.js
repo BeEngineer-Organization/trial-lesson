@@ -14,6 +14,18 @@ const GRADES = [
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 let CAMPUSES = [];
 
+// true: 1ページ完結（全項目を1画面で入力→確認画面） / false: 1問ずつページ送り
+const SINGLE_PAGE = true;
+const INPUT_STEPS = [1, 2, 3, 4, 5, 6];
+const FIELD_ERRORS = {
+  1: "※ まだ選択されていません。",
+  2: "※ まだ選択されていません。",
+  3: "※ 1つ以上選択してください。",
+  4: "※ まだ入力されていません。",
+  5: "※ まだ入力されていません。",
+  6: "※ 10桁または11桁で入力してください。"
+};
+
 let returnToConfirm = false;
 let coursesForCampus = "";
 let loadingDotsTimer = null;
@@ -269,10 +281,49 @@ function isStepValid(stepNumber) {
   return true;
 }
 
+function stepElement(stepNumber) {
+  return document.querySelector(`.step[data-step='${stepNumber}']`);
+}
+
+function setFieldError(stepNumber, on) {
+  const step = stepElement(stepNumber);
+  if (!step) return;
+  step.classList.toggle("has-error", on);
+  let error = step.querySelector(".field-error");
+  if (!error) {
+    if (!on) return;
+    error = document.createElement("p");
+    error.className = "field-error";
+    step.querySelector(".question").after(error);
+  }
+  error.textContent = FIELD_ERRORS[stepNumber];
+  error.hidden = !on;
+}
+
+function syncCoursesForCampus() {
+  const campus = selectedRadio("campus");
+  if (campus === coursesForCampus) return;
+  clearCourseSelections();
+  coursesForCampus = campus;
+  renderCourses();
+}
+
+function goConfirmFromSinglePage() {
+  const invalid = INPUT_STEPS.filter(stepNumber => !isStepValid(stepNumber));
+  INPUT_STEPS.forEach(stepNumber => setFieldError(stepNumber, invalid.includes(stepNumber)));
+  if (invalid.length > 0) {
+    stepElement(invalid[0]).scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  showStep(7);
+}
+
 function refreshNav(step) {
+  if (!step) return;
+  const stepNumber = Number(step.dataset.step);
+  if (step.classList.contains("has-error") && isStepValid(stepNumber)) setFieldError(stepNumber, false);
   const nextBtn = step.querySelector(".next-btn");
   if (!nextBtn) return;
-  const stepNumber = Number(step.dataset.step);
   nextBtn.disabled = !isStepValid(stepNumber);
   if (returnToConfirm && stepNumber === 2) {
     nextBtn.textContent = "無料体験講座を選ぶ";
@@ -313,7 +364,10 @@ function createChoice(type, name, value, checked, course) {
       label.classList.toggle("is-selected", input.checked);
       if (input.checked) uncheckSameTitleSiblings(label);
     }
-    if (name === "campus") renderCampusPreview();
+    if (name === "campus") {
+      renderCampusPreview();
+      if (SINGLE_PAGE) syncCoursesForCampus();
+    }
     refreshNav(label.closest(".step"));
   });
   label.append(input, text);
@@ -370,7 +424,9 @@ function renderCourses() {
   if (!campus || campus.courses.length === 0) {
     const note = document.createElement("p");
     note.className = "hint";
-    note.textContent = "この校舎で申し込みできる無料体験講座はありません。";
+    note.textContent = campus
+      ? "この校舎で申し込みできる無料体験講座はありません。"
+      : "校舎を選ぶと、申し込みできる講座が表示されます。";
     list.appendChild(note);
     refreshNav(document.querySelector(".step[data-step='3']"));
     return;
@@ -511,11 +567,33 @@ function appendCourseLines(container, labels) {
   });
 }
 
+function showSinglePage(stepNumber) {
+  returnToConfirm = false;
+  if (stepNumber === 7) {
+    renderConfirm();
+    window.scrollTo(0, 0);
+    return;
+  }
+  renderCourses();
+  coursesForCampus = selectedRadio("campus");
+  INPUT_STEPS.forEach(number => refreshNav(stepElement(number)));
+  const target = stepElement(stepNumber);
+  if (stepNumber <= 1) window.scrollTo(0, 0);
+  else target.scrollIntoView({ block: "start" });
+}
+
 function showStep(stepNumber) {
   document.getElementById("status").style.display = "none";
   document.querySelectorAll(".step").forEach(step => {
     step.classList.toggle("is-active", step.dataset.step === String(stepNumber));
   });
+  const form = document.getElementById("apply-form");
+  form.classList.toggle("is-single", SINGLE_PAGE);
+  form.classList.toggle("is-confirming", SINGLE_PAGE && stepNumber === 7);
+  if (SINGLE_PAGE) {
+    showSinglePage(stepNumber);
+    return;
+  }
   if (stepNumber === 3) renderCourses();
   if (stepNumber === 2) renderCampusPreview();
   if (stepNumber === 7) renderConfirm();
@@ -757,6 +835,7 @@ function resetForm() {
   document.querySelectorAll(".choice.is-selected").forEach(choice => {
     choice.classList.remove("is-selected");
   });
+  INPUT_STEPS.forEach(stepNumber => setFieldError(stepNumber, false));
   renderCampusPreview();
   document.getElementById("done-step").style.display = "none";
   document.getElementById("apply-flow").style.display = "none";
@@ -973,6 +1052,19 @@ function handleEnterKey(event) {
   let button = null;
   if (isShown("consent-step")) {
     button = document.getElementById("consent-btn");
+  } else if (isShown("apply-flow") && SINGLE_PAGE) {
+    if (document.getElementById("apply-form").classList.contains("is-confirming")) {
+      button = document.getElementById("submit-btn");
+    } else {
+      const order = ["participant", "school", "phone"];
+      const index = target ? order.indexOf(target.id) : -1;
+      if (index >= 0 && index < order.length - 1) {
+        event.preventDefault();
+        document.getElementById(order[index + 1]).focus();
+        return;
+      }
+      button = document.getElementById("to-confirm-btn");
+    }
   } else if (isShown("apply-flow")) {
     const step = document.querySelector(".step.is-active");
     if (!step) return;
@@ -1087,6 +1179,8 @@ function setupForm() {
     event.preventDefault();
   });
   document.getElementById("submit-btn").addEventListener("click", submitApplication);
+  document.getElementById("to-confirm-btn").addEventListener("click", goConfirmFromSinglePage);
+  document.getElementById("edit-btn").addEventListener("click", () => showStep(1));
   document.getElementById("consent-btn").addEventListener("click", startApplication);
   document.getElementById("campus-preview-toggle").addEventListener("click", toggleCampusPreview);
   document.getElementById("restart-btn").addEventListener("click", resetForm);

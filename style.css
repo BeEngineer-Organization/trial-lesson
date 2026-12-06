@@ -232,6 +232,69 @@ h2 {
   display: block;
 }
 
+/* ===== 1ページ完結モード（script.js の SINGLE_PAGE = true のとき） ===== */
+#single-actions,
+#edit-btn {
+  display: none;
+}
+
+.field-error {
+  margin: -10px 0 14px;
+  color: #d9534f;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.field-error[hidden] {
+  display: none;
+}
+
+.step.has-error .question {
+  color: #d9534f;
+}
+
+#apply-form.is-single .step {
+  display: block;
+  padding: 24px 0;
+  border-top: 1px solid #e6e6e6;
+}
+
+#apply-form.is-single .step[data-step="1"] {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+#apply-form.is-single .progress,
+#apply-form.is-single .next-btn {
+  display: none;
+}
+
+#apply-form.is-single #single-actions {
+  display: block;
+  padding-top: 24px;
+  border-top: 1px solid #e6e6e6;
+}
+
+#apply-form.is-single #edit-btn {
+  display: block;
+  margin-top: 10px;
+  background: #fff;
+  color: #666;
+  border: 1px solid #ccc;
+}
+
+#apply-form.is-single .step[data-step="7"],
+#apply-form.is-single.is-confirming .step,
+#apply-form.is-single.is-confirming #single-actions {
+  display: none;
+}
+
+#apply-form.is-single.is-confirming .step[data-step="7"] {
+  display: block;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .hint {
   margin: -8px 0 16px;
   text-align: center;

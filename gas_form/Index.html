@@ -777,19 +777,6 @@
       color: #fff;
     }
 
-    .selected-count {
-      margin: 0 0 12px;
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: #06C755;
-      color: #fff;
-      font-size: 14px;
-      font-weight: bold;
-      text-align: center;
-    }
-
-    .selected-count[hidden] { display: none; }
-
     .campus-preview-heading {
       margin: 0 0 4px !important;
       color: #067a34;
@@ -997,6 +984,22 @@
       border-top: 0;
     }
 
+    /* 1ページ完結時（SP）：進み具合を画面上部に固定し、タップで該当項目へ移動 */
+    @media (max-width: 767px) {
+      #apply-flow.is-single-flow .stepper {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        margin: 0 -24px 16px;
+        padding: 10px 24px 8px;
+        border-bottom: 1px solid #eee;
+        background: #fff;
+      }
+
+      #apply-flow.is-single-flow .stepper li { cursor: pointer; }
+      #apply-form.is-single .step { scroll-margin-top: 72px; }
+    }
+
     @media (min-width: 768px) {
       .sp-only { display: none; }
       .pc-only { display: inline; }
@@ -1181,7 +1184,6 @@
             <span class="multi-note-text"><strong>複数の講座・日程に申し込めます。</strong><br>参加を希望するものを選んでください。</span>
           </div>
           <div id="course-filter" class="course-filter" role="group" aria-label="講座で絞り込む" hidden></div>
-          <p id="course-selected-count" class="selected-count" hidden></p>
           <div id="course-list"></div>
           <button type="button" class="next-btn" disabled>次へ進む</button>
         </section>
@@ -1452,6 +1454,8 @@
       return true;
     }
 
+    // true: SP版もPC版と同じ1ページ完結 / false: SP版はページ送り方式
+    const SP_SINGLE_PAGE = true;
     const SINGLE_PAGE_QUERY = "(min-width: 768px)";
     const INPUT_STEPS = [1, 2, 3, 4, 5, 6, 7];
     const FIELD_ERRORS = {
@@ -1470,6 +1474,7 @@
     const SINGLE_CHOICE_MINUTES = 60;
 
     function isSinglePage() {
+      if (SP_SINGLE_PAGE) return true;
       return Boolean(window.matchMedia) && window.matchMedia(SINGLE_PAGE_QUERY).matches;
     }
 
@@ -1622,7 +1627,6 @@
           renderCampusPreview();
           if (isSinglePage()) syncCoursesForCampus();
         }
-        if (name === "courses") updateSelectedCount();
         refreshNav(label.closest(".step"));
       });
       label.append(input, text);
@@ -1658,13 +1662,6 @@
         badge.textContent = "受付中";
       }
       return badge;
-    }
-
-    function updateSelectedCount() {
-      const count = selectedCourses().length;
-      const element = document.getElementById("course-selected-count");
-      element.hidden = count === 0;
-      element.textContent = `✓ ${count}件 選択中`;
     }
 
     function renderCourseFilter(campus) {
@@ -1731,7 +1728,6 @@
       const list = document.getElementById("course-list");
       list.replaceChildren();
       renderCourseFilter(campus);
-      updateSelectedCount();
       if (!campus || campus.courses.length === 0) {
         const note = document.createElement("p");
         note.className = "hint";
@@ -1805,7 +1801,6 @@
         list.appendChild(section);
       });
       applyCourseFilter();
-      updateSelectedCount();
       refreshNav(document.querySelector(".step[data-step='3']"));
     }
 
@@ -1893,6 +1888,7 @@
       const single = isSinglePage();
       const form = document.getElementById("apply-form");
       form.classList.toggle("is-single", single);
+      document.getElementById("apply-flow").classList.toggle("is-single-flow", single);
       form.classList.toggle("is-confirming", single && stepNumber === 8);
       updateStepper(phaseOfStep(stepNumber));
       if (single) {
@@ -2085,7 +2081,7 @@
           const active = document.querySelector(".step.is-active");
           const current = confirming ? 8 : Number(active ? active.dataset.step : 1);
           const firstInvalid = INPUT_STEPS.find(stepNumber => !isStepValid(stepNumber));
-          showStep(query.matches || current === 8 ? current : (firstInvalid || 8));
+          showStep(isSinglePage() || current === 8 ? current : (firstInvalid || 8));
         };
         if (query.addEventListener) query.addEventListener("change", onLayoutChange);
         else if (query.addListener) query.addListener(onLayoutChange);
