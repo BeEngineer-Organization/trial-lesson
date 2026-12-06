@@ -778,6 +778,7 @@ button:disabled {
 }
 
 button.confirm-item {
+  position: relative;
   display: block;
   background: #fff;
   color: #222;
@@ -785,6 +786,15 @@ button.confirm-item {
   font-weight: normal;
   text-align: left;
   margin-bottom: 10px;
+}
+
+.confirm-edit {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: #0b62c4;
+  font-size: 13px;
+  font-weight: bold;
 }
 
 .confirm-label {

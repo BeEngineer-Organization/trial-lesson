@@ -587,7 +587,11 @@ function renderConfirm() {
     } else {
       valueEl.textContent = value;
     }
-    button.append(labelEl, valueEl);
+    const edit = document.createElement("span");
+    edit.className = "confirm-edit";
+    edit.textContent = "✎ 変更する";
+    button.setAttribute("aria-label", `${label}を変更する`);
+    button.append(labelEl, valueEl, edit);
     button.addEventListener("click", () => {
       returnToConfirm = true;
       showStep(stepNumber);
