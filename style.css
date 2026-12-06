@@ -232,6 +232,107 @@ h2 {
   display: block;
 }
 
+/* ===== 進み具合（ステッパー） ===== */
+.stepper {
+  display: flex;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.stepper li {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: #999;
+  font-size: 11px;
+  font-weight: bold;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.stepper li::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: 50%;
+  width: 100%;
+  height: 3px;
+  background: #e3e3e3;
+}
+
+.stepper li:first-child::before {
+  display: none;
+}
+
+.stepper li.is-done::before,
+.stepper li.is-current::before {
+  background: #06C755;
+}
+
+.stepper li.is-done,
+.stepper li.is-current {
+  color: #067a34;
+}
+
+.stepper-dot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #d6d6d6;
+  border-radius: 50%;
+  background: #fff;
+  color: #999;
+  font-size: 13px;
+}
+
+.stepper li.is-current .stepper-dot {
+  border-color: #06C755;
+  background: #e9f9ef;
+  color: #067a34;
+  box-shadow: 0 0 0 4px rgba(6, 199, 85, 0.16);
+}
+
+.stepper li.is-done .stepper-dot {
+  border-color: #06C755;
+  background: #06C755;
+  color: transparent;
+}
+
+.stepper li.is-done .stepper-dot::after {
+  content: "✓";
+  position: absolute;
+  color: #fff;
+  font-size: 14px;
+}
+
+/* 1ページ完結時：進み具合を画面上部に固定し、タップで該当項目へ移動 */
+#apply-flow.is-single-flow .stepper {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: 0 -24px 16px;
+  padding: 10px 24px 8px;
+  border-bottom: 1px solid #eee;
+  background: #fff;
+}
+
+#apply-flow.is-single-flow .stepper li {
+  cursor: pointer;
+}
+
+#apply-form.is-single .step {
+  scroll-margin-top: 72px;
+}
+
 /* ===== 1ページ完結モード（PC版、または script.js の SP_SINGLE_PAGE = true のときのSP版） ===== */
 #single-actions,
 #edit-btn {

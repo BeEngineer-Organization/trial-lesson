@@ -33,6 +33,9 @@ const FIELD_ERRORS = {
   6: "※ 10桁または11桁で入力してください。"
 };
 
+const PHASE_STEPS = [[1], [2], [3], [4, 5, 6], [7]];
+let currentPhase = 0;
+
 let returnToConfirm = false;
 let coursesForCampus = "";
 let loadingDotsTimer = null;
@@ -292,6 +295,47 @@ function stepElement(stepNumber) {
   return document.querySelector(`.step[data-step='${stepNumber}']`);
 }
 
+function phaseOfStep(stepNumber) {
+  return Math.max(PHASE_STEPS.findIndex(steps => steps.includes(stepNumber)), 0);
+}
+
+function updateStepper(phase) {
+  if (typeof phase === "number") currentPhase = phase;
+  document.querySelectorAll("#stepper li").forEach(item => {
+    const index = Number(item.dataset.phase);
+    const done = index < 4 && PHASE_STEPS[index].every(isStepValid);
+    item.classList.toggle("is-current", index === currentPhase);
+    item.classList.toggle("is-done", done && index !== currentPhase);
+    if (index === currentPhase) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+  });
+}
+
+function phaseInView() {
+  const scroller = document.scrollingElement || document.documentElement;
+  if (window.innerHeight + window.scrollY >= scroller.scrollHeight - 4) return 3;
+  let phase = 0;
+  INPUT_STEPS.forEach(stepNumber => {
+    if (stepElement(stepNumber).getBoundingClientRect().top <= 160) phase = phaseOfStep(stepNumber);
+  });
+  return phase;
+}
+
+function jumpToPhase(phase) {
+  if (!isSinglePage()) return;
+  const confirming = document.getElementById("apply-form").classList.contains("is-confirming");
+  if (phase === 4) {
+    if (!confirming) goConfirmFromSinglePage();
+    return;
+  }
+  const stepNumber = PHASE_STEPS[phase][0];
+  if (confirming) {
+    showStep(stepNumber);
+    return;
+  }
+  stepElement(stepNumber).scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function setFieldError(stepNumber, on) {
   const step = stepElement(stepNumber);
   if (!step) return;
@@ -329,6 +373,7 @@ function refreshNav(step) {
   if (!step) return;
   const stepNumber = Number(step.dataset.step);
   if (step.classList.contains("has-error") && isStepValid(stepNumber)) setFieldError(stepNumber, false);
+  updateStepper();
   const nextBtn = step.querySelector(".next-btn");
   if (!nextBtn) return;
   nextBtn.disabled = !isStepValid(stepNumber);
@@ -598,6 +643,8 @@ function showStep(stepNumber) {
   const single = isSinglePage();
   form.classList.toggle("is-single", single);
   form.classList.toggle("is-confirming", single && stepNumber === 7);
+  document.getElementById("apply-flow").classList.toggle("is-single-flow", single);
+  updateStepper(phaseOfStep(stepNumber));
   if (single) {
     showSinglePage(stepNumber);
     return;
@@ -1189,6 +1236,18 @@ function setupForm() {
   document.getElementById("submit-btn").addEventListener("click", submitApplication);
   document.getElementById("to-confirm-btn").addEventListener("click", goConfirmFromSinglePage);
   document.getElementById("edit-btn").addEventListener("click", () => showStep(1));
+  document.querySelectorAll("#stepper li").forEach(item => {
+    item.addEventListener("click", () => jumpToPhase(Number(item.dataset.phase)));
+  });
+  let stepperFrame = 0;
+  window.addEventListener("scroll", () => {
+    if (stepperFrame || !isSinglePage() || !isShown("apply-flow")) return;
+    if (document.getElementById("apply-form").classList.contains("is-confirming")) return;
+    stepperFrame = requestAnimationFrame(() => {
+      stepperFrame = 0;
+      updateStepper(phaseInView());
+    });
+  }, { passive: true });
   if (window.matchMedia) {
     const query = window.matchMedia(SINGLE_PAGE_QUERY);
     const onLayoutChange = () => {
