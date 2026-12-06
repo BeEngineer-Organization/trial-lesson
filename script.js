@@ -15,7 +15,7 @@ const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 let CAMPUSES = [];
 
 // true: SP版もPC版と同じ1ページ完結 / false: SP版はページ送り方式（PC版は常に1ページ完結）
-const SP_SINGLE_PAGE = false;
+const SP_SINGLE_PAGE = true;
 const SINGLE_PAGE_QUERY = "(min-width: 768px)";
 
 function isSinglePage() {
