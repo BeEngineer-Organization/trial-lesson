@@ -232,7 +232,7 @@ h2 {
   display: block;
 }
 
-/* ===== 1ページ完結モード（script.js の SINGLE_PAGE = true のとき） ===== */
+/* ===== 1ページ完結モード（PC版、または script.js の SP_SINGLE_PAGE = true のときのSP版） ===== */
 #single-actions,
 #edit-btn {
   display: none;

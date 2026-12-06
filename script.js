@@ -14,8 +14,15 @@ const GRADES = [
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 let CAMPUSES = [];
 
-// true: 1ページ完結（全項目を1画面で入力→確認画面） / false: 1問ずつページ送り
-const SINGLE_PAGE = true;
+// true: SP版もPC版と同じ1ページ完結 / false: SP版はページ送り方式（PC版は常に1ページ完結）
+const SP_SINGLE_PAGE = false;
+const SINGLE_PAGE_QUERY = "(min-width: 768px)";
+
+function isSinglePage() {
+  if (SP_SINGLE_PAGE) return true;
+  return Boolean(window.matchMedia) && window.matchMedia(SINGLE_PAGE_QUERY).matches;
+}
+
 const INPUT_STEPS = [1, 2, 3, 4, 5, 6];
 const FIELD_ERRORS = {
   1: "※ まだ選択されていません。",
@@ -366,7 +373,7 @@ function createChoice(type, name, value, checked, course) {
     }
     if (name === "campus") {
       renderCampusPreview();
-      if (SINGLE_PAGE) syncCoursesForCampus();
+      if (isSinglePage()) syncCoursesForCampus();
     }
     refreshNav(label.closest(".step"));
   });
@@ -588,9 +595,10 @@ function showStep(stepNumber) {
     step.classList.toggle("is-active", step.dataset.step === String(stepNumber));
   });
   const form = document.getElementById("apply-form");
-  form.classList.toggle("is-single", SINGLE_PAGE);
-  form.classList.toggle("is-confirming", SINGLE_PAGE && stepNumber === 7);
-  if (SINGLE_PAGE) {
+  const single = isSinglePage();
+  form.classList.toggle("is-single", single);
+  form.classList.toggle("is-confirming", single && stepNumber === 7);
+  if (single) {
     showSinglePage(stepNumber);
     return;
   }
@@ -1052,7 +1060,7 @@ function handleEnterKey(event) {
   let button = null;
   if (isShown("consent-step")) {
     button = document.getElementById("consent-btn");
-  } else if (isShown("apply-flow") && SINGLE_PAGE) {
+  } else if (isShown("apply-flow") && isSinglePage()) {
     if (document.getElementById("apply-form").classList.contains("is-confirming")) {
       button = document.getElementById("submit-btn");
     } else {
@@ -1181,6 +1189,19 @@ function setupForm() {
   document.getElementById("submit-btn").addEventListener("click", submitApplication);
   document.getElementById("to-confirm-btn").addEventListener("click", goConfirmFromSinglePage);
   document.getElementById("edit-btn").addEventListener("click", () => showStep(1));
+  if (window.matchMedia) {
+    const query = window.matchMedia(SINGLE_PAGE_QUERY);
+    const onLayoutChange = () => {
+      if (!isShown("apply-flow")) return;
+      const confirming = document.getElementById("apply-form").classList.contains("is-confirming");
+      const active = document.querySelector(".step.is-active");
+      const current = confirming ? 7 : Number(active ? active.dataset.step : 1);
+      const firstInvalid = INPUT_STEPS.find(stepNumber => !isStepValid(stepNumber));
+      showStep(isSinglePage() || current === 7 ? current : (firstInvalid || 7));
+    };
+    if (query.addEventListener) query.addEventListener("change", onLayoutChange);
+    else if (query.addListener) query.addListener(onLayoutChange);
+  }
   document.getElementById("consent-btn").addEventListener("click", startApplication);
   document.getElementById("campus-preview-toggle").addEventListener("click", toggleCampusPreview);
   document.getElementById("restart-btn").addEventListener("click", resetForm);
