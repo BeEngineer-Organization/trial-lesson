@@ -1092,6 +1092,7 @@ function buildCampuses(freshSeats) {
       courses.push({
         title: title,
         tags: tags,
+        special: (item.events || []).some(function(event) { return event.type === "tour"; }),
         capacity: resolveCapacity(schedule, item),
         date: date,
         start: time[0],
@@ -1115,6 +1116,7 @@ function buildCampuses(freshSeats) {
       }).map(function(course) {
         var view = formatCourse(course);
         view.tags = course.tags;
+        view.special = course.special;
         applySeats(view, course.capacity, counts[seatKey(campus.name, view.title, view.datetime)] || 0);
         return view;
       })

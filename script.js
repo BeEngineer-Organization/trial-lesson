@@ -123,7 +123,8 @@ function formatCourse(course) {
     datetime,
     durationMinutes,
     label: `${course.title} ${datetime}`,
-    date: course.date
+    date: course.date,
+    special: Boolean(course.special)
   };
 }
 
@@ -188,7 +189,8 @@ async function loadCampuses() {
         date,
         start: time[0] || "",
         end: time[1] || "",
-        holiday: holidays.has(item.date)
+        holiday: holidays.has(item.date),
+        special: (item.events || []).some(event => event.type === "tour")
       };
     }).filter(course => course.title && course.date && course.start && course.end)
       .sort(compareCourses)
@@ -468,6 +470,25 @@ function groupCoursesByTitle(courses) {
   return [...groups.entries()];
 }
 
+function courseGroups(courses) {
+  const groups = [...new Set(courses.filter(course => !course.special).map(course => course.durationMinutes))]
+    .sort((a, b) => a - b)
+    .map(durationMinutes => {
+      const timeClass = durationMinutes === 60 ? "is-short" : (durationMinutes === 120 ? "is-long" : "is-other");
+      return {
+        minutes: `${durationMinutes}分`,
+        suffix: "コース",
+        durationMinutes,
+        timeClass,
+        matches: course => !course.special && course.durationMinutes === durationMinutes
+      };
+    });
+  if (courses.some(course => course.special)) {
+    groups.push({ minutes: "特別企画", suffix: "大学見学", durationMinutes: 0, timeClass: "is-special", matches: course => course.special });
+  }
+  return groups;
+}
+
 function renderCourses() {
   const campus = findCampus(selectedRadio("campus"));
   const keep = new Set(selectedCourses());
@@ -484,20 +505,14 @@ function renderCourses() {
     return;
   }
 
-  const groups = [...new Set(campus.courses.map(course => course.durationMinutes))]
-    .sort((a, b) => a - b)
-    .map(durationMinutes => {
-      if (durationMinutes === 60) return { minutes: "60分", durationMinutes, timeClass: "is-short" };
-      if (durationMinutes === 120) return { minutes: "120分", durationMinutes, timeClass: "is-long" };
-      return { minutes: `${durationMinutes}分`, durationMinutes, timeClass: "is-other" };
-    });
+  const groups = courseGroups(campus.courses);
 
   groups.forEach(group => {
-    const courses = campus.courses.filter(course => course.durationMinutes === group.durationMinutes);
+    const courses = campus.courses.filter(group.matches);
     if (courses.length === 0) return;
 
     const section = document.createElement("section");
-    section.className = "course-group";
+    section.className = group.timeClass === "is-special" ? "course-group is-special" : "course-group";
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "course-group-toggle";
@@ -506,7 +521,7 @@ function renderCourses() {
     const time = document.createElement("span");
     time.className = `course-group-time ${group.timeClass}`;
     time.textContent = group.minutes;
-    title.append(time, "コース");
+    title.append(time, group.suffix);
     const icon = document.createElement("span");
     icon.className = "course-group-icon";
     icon.setAttribute("aria-hidden", "true");
