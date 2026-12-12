@@ -390,6 +390,26 @@ h2 {
   display: none;
 }
 
+#apply-form.is-single.is-editing .step,
+#apply-form.is-single.is-editing #single-actions {
+  display: none;
+}
+
+#apply-form.is-single.is-editing .step.is-edit-target {
+  display: block;
+  padding-top: 0;
+  border-top: 0;
+}
+
+#apply-form.is-single.is-editing .step.is-edit-target ~ .step.is-edit-target {
+  padding-top: 24px;
+  border-top: 1px solid #e6e6e6;
+}
+
+#apply-form.is-single.is-editing .step.is-edit-last .next-btn {
+  display: block;
+}
+
 #apply-form.is-single.is-confirming .step[data-step="7"] {
   display: block;
   padding-top: 0;

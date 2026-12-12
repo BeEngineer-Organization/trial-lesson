@@ -37,6 +37,7 @@ const PHASE_STEPS = [[1], [2], [3], [4, 5, 6], [7]];
 let currentPhase = 0;
 
 let returnToConfirm = false;
+let editSteps = [];
 let coursesForCampus = "";
 let loadingDotsTimer = null;
 
@@ -325,17 +326,27 @@ function phaseInView() {
 
 function jumpToPhase(phase) {
   if (!isSinglePage()) return;
-  const confirming = document.getElementById("apply-form").classList.contains("is-confirming");
+  const form = document.getElementById("apply-form");
+  const confirming = form.classList.contains("is-confirming");
   if (phase === 4) {
     if (!confirming) goConfirmFromSinglePage();
     return;
   }
-  const stepNumber = PHASE_STEPS[phase][0];
-  if (confirming) {
-    showStep(stepNumber);
+  if (confirming || form.classList.contains("is-editing")) {
+    editFromConfirm(phase === 1 ? [2, 3] : PHASE_STEPS[phase]);
     return;
   }
-  stepElement(stepNumber).scrollIntoView({ behavior: "smooth", block: "start" });
+  stepElement(PHASE_STEPS[phase][0]).scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function editFromConfirm(steps) {
+  returnToConfirm = true;
+  editSteps = steps;
+  showStep(steps[0]);
+}
+
+function isEditingSinglePage() {
+  return document.getElementById("apply-form").classList.contains("is-editing");
 }
 
 function setFieldError(stepNumber, on) {
@@ -608,8 +619,7 @@ function renderConfirm() {
     button.setAttribute("aria-label", `${label}を変更する`);
     button.append(labelEl, valueEl, edit);
     button.addEventListener("click", () => {
-      returnToConfirm = true;
-      showStep(stepNumber);
+      editFromConfirm(stepNumber === 2 ? [2, 3] : [stepNumber]);
     });
     list.appendChild(button);
   });
@@ -639,7 +649,17 @@ function appendCourseLines(container, labels) {
 }
 
 function showSinglePage(stepNumber) {
-  returnToConfirm = false;
+  const editing = returnToConfirm && stepNumber < 7 && editSteps.includes(stepNumber);
+  if (!editing) {
+    returnToConfirm = false;
+    editSteps = [];
+  }
+  document.getElementById("apply-form").classList.toggle("is-editing", editing);
+  document.querySelectorAll(".step").forEach(step => {
+    const number = Number(step.dataset.step);
+    step.classList.toggle("is-edit-target", editing && editSteps.includes(number));
+    step.classList.toggle("is-edit-last", editing && number === editSteps[editSteps.length - 1]);
+  });
   if (stepNumber === 7) {
     renderConfirm();
     window.scrollTo(0, 0);
@@ -649,7 +669,7 @@ function showSinglePage(stepNumber) {
   coursesForCampus = selectedRadio("campus");
   INPUT_STEPS.forEach(number => refreshNav(stepElement(number)));
   const target = stepElement(stepNumber);
-  if (stepNumber <= 1) window.scrollTo(0, 0);
+  if (stepNumber <= 1 || editing) window.scrollTo(0, 0);
   else target.scrollIntoView({ block: "start" });
 }
 
@@ -682,6 +702,10 @@ function showStep(stepNumber) {
 function goNext(step) {
   const stepNumber = Number(step.dataset.step);
   if (!isStepValid(stepNumber)) return;
+  if (isSinglePage() && isEditingSinglePage()) {
+    goConfirmFromSinglePage();
+    return;
+  }
   if (stepNumber === 2 && selectedRadio("campus") !== coursesForCampus) {
     clearCourseSelections();
   }
@@ -1130,7 +1154,8 @@ function handleEnterKey(event) {
     if (document.getElementById("apply-form").classList.contains("is-confirming")) {
       button = document.getElementById("submit-btn");
     } else {
-      const order = ["participant", "school", "phone"];
+      const order = ["participant", "school", "phone"]
+        .filter(id => document.getElementById(id).offsetParent !== null);
       const index = target ? order.indexOf(target.id) : -1;
       if (index >= 0 && index < order.length - 1) {
         event.preventDefault();
@@ -1261,7 +1286,8 @@ function setupForm() {
   let stepperFrame = 0;
   window.addEventListener("scroll", () => {
     if (stepperFrame || !isSinglePage() || !isShown("apply-flow")) return;
-    if (document.getElementById("apply-form").classList.contains("is-confirming")) return;
+    const form = document.getElementById("apply-form");
+    if (form.classList.contains("is-confirming") || form.classList.contains("is-editing")) return;
     stepperFrame = requestAnimationFrame(() => {
       stepperFrame = 0;
       updateStepper(phaseInView());
