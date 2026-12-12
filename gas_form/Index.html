@@ -763,39 +763,6 @@
     .seat-badge.is-few { background: #f08c00; color: #fff; }
     .seat-badge.is-full { background: #9e9e9e; color: #fff; }
 
-    .course-filter {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin: 0 0 14px;
-    }
-
-    .course-filter[hidden] { display: none; }
-
-    .course-filter-label {
-      width: 100%;
-      color: #555;
-      font-size: 13px;
-      font-weight: bold;
-    }
-
-    .filter-chip {
-      width: auto;
-      padding: 7px 14px;
-      border: 1px solid #cfd8d2;
-      border-radius: 999px;
-      background: #fff;
-      color: #333;
-      font-size: 14px;
-    }
-
-    .filter-chip[aria-pressed="true"] {
-      border-color: #06C755;
-      background: #06C755;
-      color: #fff;
-    }
-
     .campus-preview-heading {
       margin: 0 0 4px !important;
       color: #067a34;
@@ -1202,7 +1169,6 @@
             <span class="multi-note-badge">複数OK</span>
             <span class="multi-note-text"><strong>複数の講座・日程に申し込めます。</strong><br>参加を希望するものを選んでください。</span>
           </div>
-          <div id="course-filter" class="course-filter" role="group" aria-label="講座で絞り込む" hidden></div>
           <div id="course-list"></div>
           <button type="button" class="next-btn" disabled>次へ進む</button>
         </section>
@@ -1489,7 +1455,6 @@
 
     const PHASE_STEPS = [[1], [2], [3], [4, 5, 6, 7], [8]];
     let currentPhase = 0;
-    let activeCourseTag = "";
     const SINGLE_CHOICE_MINUTES = 60;
 
     function isSinglePage() {
@@ -1618,7 +1583,6 @@
       let badge = null;
       if (course) {
         label.classList.add("is-date");
-        label.dataset.tags = courseTags(course).join("\n");
         badge = seatBadge(course);
         input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText} ${badge.textContent}`);
         text.className = "choice-date";
@@ -1663,10 +1627,6 @@
       });
     }
 
-    function courseTags(course) {
-      return Array.isArray(course.tags) && course.tags.length > 0 ? course.tags : [course.title];
-    }
-
     function seatBadge(course) {
       const badge = document.createElement("span");
       badge.className = "seat-badge";
@@ -1681,47 +1641,6 @@
         badge.textContent = "受付中";
       }
       return badge;
-    }
-
-    function renderCourseFilter(campus) {
-      const box = document.getElementById("course-filter");
-      box.replaceChildren();
-      const tags = campus ? [...new Set(campus.courses.flatMap(courseTags))] : [];
-      if (!tags.includes(activeCourseTag)) activeCourseTag = "";
-      box.hidden = tags.length < 2;
-      if (box.hidden) return;
-      const caption = document.createElement("span");
-      caption.className = "course-filter-label";
-      caption.textContent = "講座で絞り込む";
-      box.append(caption);
-      ["", ...tags].forEach(tag => {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "filter-chip";
-        chip.textContent = tag || "すべて";
-        chip.setAttribute("aria-pressed", String(tag === activeCourseTag));
-        chip.addEventListener("click", () => {
-          activeCourseTag = tag;
-          box.querySelectorAll(".filter-chip").forEach(item => {
-            item.setAttribute("aria-pressed", String(item === chip));
-          });
-          applyCourseFilter();
-        });
-        box.append(chip);
-      });
-    }
-
-    function applyCourseFilter() {
-      const list = document.getElementById("course-list");
-      list.querySelectorAll(".choice.is-date").forEach(choice => {
-        choice.hidden = Boolean(activeCourseTag) && !choice.dataset.tags.split("\n").includes(activeCourseTag);
-      });
-      list.querySelectorAll(".course-title-block").forEach(block => {
-        block.hidden = !block.querySelector(".choice.is-date:not([hidden])");
-      });
-      list.querySelectorAll(".course-group").forEach(group => {
-        group.hidden = !group.querySelector(".choice.is-date:not([hidden])");
-      });
     }
 
     function clearCourseSelections() {
@@ -1765,7 +1684,6 @@
       const keep = new Set(selectedCourses());
       const list = document.getElementById("course-list");
       list.replaceChildren();
-      renderCourseFilter(campus);
       if (!campus || campus.courses.length === 0) {
         const note = document.createElement("p");
         note.className = "hint";
@@ -1838,7 +1756,6 @@
         section.append(toggle, options);
         list.appendChild(section);
       });
-      applyCourseFilter();
       refreshNav(document.querySelector(".step[data-step='3']"));
     }
 
@@ -1996,7 +1913,6 @@
       const submitButton = document.getElementById("submit-btn");
       submitButton.disabled = false;
       submitButton.textContent = "この内容で申し込む";
-      activeCourseTag = "";
       document.getElementById("email-suggest").hidden = true;
       document.querySelectorAll(".choice.is-selected").forEach(choice => {
         choice.classList.remove("is-selected");

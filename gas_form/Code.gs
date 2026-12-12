@@ -1115,7 +1115,6 @@ function buildCampuses(freshSeats) {
         return isCourseOpen(course.date, 2);
       }).map(function(course) {
         var view = formatCourse(course);
-        view.tags = course.tags;
         view.special = course.special;
         applySeats(view, course.capacity, counts[seatKey(campus.name, view.title, view.datetime)] || 0);
         return view;
