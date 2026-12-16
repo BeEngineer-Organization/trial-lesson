@@ -126,7 +126,8 @@ function formatCourse(course) {
     label: `${course.title} ${datetime}`,
     date: course.date,
     special: Boolean(course.special),
-    specialTypes: course.specialTypes || []
+    specialTypes: course.specialTypes || [],
+    events: course.events || []
   };
 }
 
@@ -154,8 +155,19 @@ const MAP_URLS = {
 
 const VISIBLE_MONTHS = [2];
 const SINGLE_CHOICE_MINUTES = 60;
-// 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type → 表示名）
-const SPECIAL_EVENT_LABELS = { tour: "大学見学", special: "保護者向けセミナー" };
+// 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type ごと）
+// label: 見出しの名前 / lead: 見出しの下の説明 / chip: 講座名の下のタグ（省略時は schedule.json のイベント名）
+const SPECIAL_EVENTS = {
+  tour: {
+    label: "大学見学",
+    lead: "講座とあわせて、大学キャンパスを見学できる特別企画です。"
+  },
+  special: {
+    label: "保護者向け 特別セミナー",
+    lead: "お子さまが別室でプログラミング体験をしている間、保護者様は教育セミナーへご参加いただけます（最後に合流・成果発表）。",
+    chip: "保護者向け 特別セミナー"
+  }
+};
 
 function isVisibleItem(item) {
   const month = Number(String(item.date || "").split("/")[0]);
@@ -188,7 +200,7 @@ async function loadCampuses() {
       const time = String(item.time || "").split("-");
       const date = scheduleDate(year, item.date);
       const title = (item.events || []).map(event => event.name).filter(Boolean).join("・");
-      const specialTypes = (item.events || []).map(event => event.type).filter(type => type in SPECIAL_EVENT_LABELS);
+      const specialTypes = (item.events || []).map(event => event.type).filter(type => type in SPECIAL_EVENTS);
       return {
         title,
         date,
@@ -196,7 +208,8 @@ async function loadCampuses() {
         end: time[1] || "",
         holiday: holidays.has(item.date),
         special: specialTypes.length > 0,
-        specialTypes
+        specialTypes,
+        events: (item.events || []).filter(event => event.name).map(event => ({ name: event.name, type: event.type || "" }))
       };
     }).filter(course => course.title && course.date && course.start && course.end)
       .sort(compareCourses)
@@ -500,13 +513,66 @@ function courseGroups(courses) {
       };
     });
   if (courses.some(course => course.special)) {
-    const suffix = Object.keys(SPECIAL_EVENT_LABELS)
-      .filter(type => courses.some(course => (course.specialTypes || []).includes(type)))
-      .map(type => SPECIAL_EVENT_LABELS[type])
-      .join("・") || "大学見学";
-    groups.push({ minutes: "特別企画", suffix, durationMinutes: 0, timeClass: "is-special", matches: course => course.special });
+    const specialTypes = Object.keys(SPECIAL_EVENTS)
+      .filter(type => courses.some(course => (course.specialTypes || []).includes(type)));
+    groups.push({
+      minutes: "特別企画",
+      suffix: specialTypes.map(type => SPECIAL_EVENTS[type].label).join("・"),
+      specialTypes,
+      durationMinutes: 0,
+      timeClass: "is-special",
+      matches: course => course.special
+    });
   }
   return groups;
+}
+
+function courseEvents(course) {
+  if (Array.isArray(course.events) && course.events.length > 0) return course.events;
+  return String(course.title || "").split("・").map(name => ({ name, type: "" }));
+}
+
+// 特別企画の見出し：「★ 特別企画」「同時開催」／企画名／説明
+function appendSpecialToggleContent(container, group) {
+  const head = document.createElement("span");
+  head.className = "special-head";
+  const badges = document.createElement("span");
+  badges.className = "special-badges";
+  const badge = document.createElement("span");
+  badge.className = "course-group-time is-special";
+  badge.textContent = "★ 特別企画";
+  const concurrent = document.createElement("span");
+  concurrent.className = "special-concurrent";
+  concurrent.textContent = "同時開催";
+  badges.append(badge, concurrent);
+  const name = document.createElement("span");
+  name.className = "special-title";
+  name.textContent = group.suffix;
+  head.append(badges, name);
+  group.specialTypes.forEach(type => {
+    if (!SPECIAL_EVENTS[type].lead) return;
+    const lead = document.createElement("span");
+    lead.className = "special-lead";
+    lead.textContent = SPECIAL_EVENTS[type].lead;
+    head.appendChild(lead);
+  });
+  container.appendChild(head);
+}
+
+// 特別企画の講座名：講座名＋同時開催イベントのタグ
+function setSpecialHeading(heading, course, fallbackTitle) {
+  const events = courseEvents(course);
+  const main = events.filter(event => !SPECIAL_EVENTS[event.type]).map(event => event.name).filter(Boolean).join("・");
+  heading.textContent = main || fallbackTitle;
+  const chips = document.createElement("span");
+  chips.className = "special-chips";
+  events.filter(event => SPECIAL_EVENTS[event.type]).forEach(event => {
+    const chip = document.createElement("span");
+    chip.className = `special-chip is-${event.type}`;
+    chip.textContent = `＋ ${SPECIAL_EVENTS[event.type].chip || event.name}`;
+    chips.appendChild(chip);
+  });
+  if (chips.childElementCount > 0) heading.appendChild(chips);
 }
 
 function renderCourses() {
@@ -538,10 +604,14 @@ function renderCourses() {
     toggle.className = "course-group-toggle";
     toggle.setAttribute("aria-expanded", "false");
     const title = document.createElement("span");
-    const time = document.createElement("span");
-    time.className = `course-group-time ${group.timeClass}`;
-    time.textContent = group.minutes;
-    title.append(time, group.suffix);
+    if (group.specialTypes) {
+      appendSpecialToggleContent(title, group);
+    } else {
+      const time = document.createElement("span");
+      time.className = `course-group-time ${group.timeClass}`;
+      time.textContent = group.minutes;
+      title.append(time, group.suffix);
+    }
     const icon = document.createElement("span");
     icon.className = "course-group-icon";
     icon.setAttribute("aria-hidden", "true");
@@ -557,7 +627,8 @@ function renderCourses() {
       block.className = single ? "course-title-block is-single" : "course-title-block";
       const heading = document.createElement("p");
       heading.className = "course-title-name";
-      heading.textContent = courseTitle;
+      if (group.specialTypes) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
+      else heading.textContent = courseTitle;
       if (single) {
         const badge = document.createElement("span");
         badge.className = "single-badge";

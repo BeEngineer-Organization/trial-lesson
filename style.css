@@ -460,24 +460,104 @@ h2 {
 }
 
 .course-group.is-special .course-group-toggle {
-  border-color: #f08c00;
-  background: #fff7e6;
-  color: #8a4b00;
+  align-items: flex-start;
+  padding: 14px 16px 16px;
+  border: 2px solid #f08c00;
+  background: linear-gradient(135deg, #fff6e3 0%, #ffe2ad 100%);
+  color: #5a3000;
+  box-shadow: 0 4px 14px rgba(240, 140, 0, 0.22);
 }
 
 .course-group.is-special .course-group-toggle:hover {
-  background: #ffefd1;
+  background: linear-gradient(135deg, #fff0d4 0%, #ffd892 100%);
+}
+
+.course-group.is-special .course-group-icon {
+  margin-top: 4px;
 }
 
 .course-group-time.is-special {
   display: inline-block;
-  margin-right: 8px;
-  padding: 2px 10px;
+  padding: 3px 12px;
   border-radius: 999px;
-  background: #f08c00;
+  background: linear-gradient(135deg, #ff9f1a 0%, #e8590c 100%);
   color: #fff;
   font-size: 13px;
-  vertical-align: middle;
+  letter-spacing: 0.05em;
+  box-shadow: 0 2px 6px rgba(232, 89, 12, 0.3);
+}
+
+.special-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.special-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.special-concurrent {
+  padding: 1px 8px;
+  border: 1px solid #e8590c;
+  border-radius: 999px;
+  background: #fff;
+  color: #c2410c;
+  font-size: 12px;
+}
+
+.special-title {
+  color: #4a2600;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.special-lead {
+  color: #6b4a1f;
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 1.55;
+}
+
+.course-group.is-special .course-title-block {
+  border-color: #f3c98a;
+}
+
+.course-group.is-special .course-title-name {
+  background: #fff6e5;
+  border-bottom-color: #f3c98a;
+  color: #4a2600;
+}
+
+.special-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.special-chip {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.4;
+}
+
+.special-chip.is-special {
+  border: 1px solid #c9a95c;
+  background: #2b2618;
+  color: #f3d99b;
+}
+
+.special-chip.is-tour {
+  background: #0e9b8c;
+  color: #fff;
 }
 
 .course-group-icon {

@@ -1093,6 +1093,9 @@ function buildCampuses(freshSeats) {
         title: title,
         tags: tags,
         specialTypes: specialEventTypes(item),
+        events: (item.events || []).filter(function(event) { return event.name; }).map(function(event) {
+          return { name: event.name, type: event.type || "" };
+        }),
         capacity: resolveCapacity(schedule, item),
         date: date,
         start: time[0],
@@ -1117,6 +1120,7 @@ function buildCampuses(freshSeats) {
         var view = formatCourse(course);
         view.special = course.specialTypes.length > 0;
         view.specialTypes = course.specialTypes;
+        view.events = course.events;
         applySeats(view, course.capacity, counts[seatKey(campus.name, view.title, view.datetime)] || 0);
         return view;
       })
@@ -1126,7 +1130,7 @@ function buildCampuses(freshSeats) {
   });
 }
 
-// 「特別企画」として別枠に表示する同時開催イベントの種類（大学見学・保護者向けセミナー）
+// 「特別企画」として別枠に表示する同時開催イベントの種類（大学見学・保護者向け 特別セミナー）
 var SPECIAL_EVENT_TYPES = ["tour", "special"];
 
 function specialEventTypes(item) {

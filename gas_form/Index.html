@@ -236,22 +236,104 @@
     .course-group-time.is-other { color: #0e9b8c; }
 
     .course-group.is-special .course-group-toggle {
-      border-color: #f08c00;
-      background: #fff7e6;
-      color: #8a4b00;
+      align-items: flex-start;
+      padding: 14px 16px 16px;
+      border: 2px solid #f08c00;
+      background: linear-gradient(135deg, #fff6e3 0%, #ffe2ad 100%);
+      color: #5a3000;
+      box-shadow: 0 4px 14px rgba(240, 140, 0, 0.22);
     }
 
-    .course-group.is-special .course-group-toggle:hover { background: #ffefd1; }
+    .course-group.is-special .course-group-toggle:hover {
+      background: linear-gradient(135deg, #fff0d4 0%, #ffd892 100%);
+    }
+
+    .course-group.is-special .course-group-icon {
+      margin-top: 4px;
+    }
 
     .course-group-time.is-special {
       display: inline-block;
-      margin-right: 8px;
-      padding: 2px 10px;
+      padding: 3px 12px;
       border-radius: 999px;
-      background: #f08c00;
+      background: linear-gradient(135deg, #ff9f1a 0%, #e8590c 100%);
       color: #fff;
       font-size: 13px;
-      vertical-align: middle;
+      letter-spacing: 0.05em;
+      box-shadow: 0 2px 6px rgba(232, 89, 12, 0.3);
+    }
+
+    .special-head {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .special-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .special-concurrent {
+      padding: 1px 8px;
+      border: 1px solid #e8590c;
+      border-radius: 999px;
+      background: #fff;
+      color: #c2410c;
+      font-size: 12px;
+    }
+
+    .special-title {
+      color: #4a2600;
+      font-size: 19px;
+      line-height: 1.35;
+    }
+
+    .special-lead {
+      color: #6b4a1f;
+      font-size: 13px;
+      font-weight: normal;
+      line-height: 1.55;
+    }
+
+    .course-group.is-special .course-title-block {
+      border-color: #f3c98a;
+    }
+
+    .course-group.is-special .course-title-name {
+      background: #fff6e5;
+      border-bottom-color: #f3c98a;
+      color: #4a2600;
+    }
+
+    .special-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .special-chip {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      line-height: 1.4;
+    }
+
+    .special-chip.is-special {
+      border: 1px solid #c9a95c;
+      background: #2b2618;
+      color: #f3d99b;
+    }
+
+    .special-chip.is-tour {
+      background: #0e9b8c;
+      color: #fff;
     }
 
     .course-group-icon {
@@ -1473,8 +1555,19 @@
     const PHASE_STEPS = [[1], [2], [3], [4, 5, 6, 7], [8]];
     let currentPhase = 0;
     const SINGLE_CHOICE_MINUTES = 60;
-    // 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type → 表示名）
-    const SPECIAL_EVENT_LABELS = { tour: "大学見学", special: "保護者向けセミナー" };
+    // 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type ごと）
+    // label: 見出しの名前 / lead: 見出しの下の説明 / chip: 講座名の下のタグ（省略時は schedule.json のイベント名）
+    const SPECIAL_EVENTS = {
+      tour: {
+        label: "大学見学",
+        lead: "講座とあわせて、大学キャンパスを見学できる特別企画です。"
+      },
+      special: {
+        label: "保護者向け 特別セミナー",
+        lead: "お子さまが別室でプログラミング体験をしている間、保護者様は教育セミナーへご参加いただけます（最後に合流・成果発表）。",
+        chip: "保護者向け 特別セミナー"
+      }
+    };
 
     function isSinglePage() {
       if (SP_SINGLE_PAGE) return true;
@@ -1703,13 +1796,66 @@
           };
         });
       if (courses.some(course => course.special)) {
-        const suffix = Object.keys(SPECIAL_EVENT_LABELS)
-          .filter(type => courses.some(course => (course.specialTypes || []).includes(type)))
-          .map(type => SPECIAL_EVENT_LABELS[type])
-          .join("・") || "大学見学";
-        groups.push({ minutes: "特別企画", suffix, durationMinutes: 0, timeClass: "is-special", matches: course => course.special });
+        const specialTypes = Object.keys(SPECIAL_EVENTS)
+          .filter(type => courses.some(course => (course.specialTypes || []).includes(type)));
+        groups.push({
+          minutes: "特別企画",
+          suffix: specialTypes.map(type => SPECIAL_EVENTS[type].label).join("・"),
+          specialTypes,
+          durationMinutes: 0,
+          timeClass: "is-special",
+          matches: course => course.special
+        });
       }
       return groups;
+    }
+
+    function courseEvents(course) {
+      if (Array.isArray(course.events) && course.events.length > 0) return course.events;
+      return String(course.title || "").split("・").map(name => ({ name, type: "" }));
+    }
+
+    // 特別企画の見出し：「★ 特別企画」「同時開催」／企画名／説明
+    function appendSpecialToggleContent(container, group) {
+      const head = document.createElement("span");
+      head.className = "special-head";
+      const badges = document.createElement("span");
+      badges.className = "special-badges";
+      const badge = document.createElement("span");
+      badge.className = "course-group-time is-special";
+      badge.textContent = "★ 特別企画";
+      const concurrent = document.createElement("span");
+      concurrent.className = "special-concurrent";
+      concurrent.textContent = "同時開催";
+      badges.append(badge, concurrent);
+      const name = document.createElement("span");
+      name.className = "special-title";
+      name.textContent = group.suffix;
+      head.append(badges, name);
+      group.specialTypes.forEach(type => {
+        if (!SPECIAL_EVENTS[type].lead) return;
+        const lead = document.createElement("span");
+        lead.className = "special-lead";
+        lead.textContent = SPECIAL_EVENTS[type].lead;
+        head.appendChild(lead);
+      });
+      container.appendChild(head);
+    }
+
+    // 特別企画の講座名：講座名＋同時開催イベントのタグ
+    function setSpecialHeading(heading, course, fallbackTitle) {
+      const events = courseEvents(course);
+      const main = events.filter(event => !SPECIAL_EVENTS[event.type]).map(event => event.name).filter(Boolean).join("・");
+      heading.textContent = main || fallbackTitle;
+      const chips = document.createElement("span");
+      chips.className = "special-chips";
+      events.filter(event => SPECIAL_EVENTS[event.type]).forEach(event => {
+        const chip = document.createElement("span");
+        chip.className = `special-chip is-${event.type}`;
+        chip.textContent = `＋ ${SPECIAL_EVENTS[event.type].chip || event.name}`;
+        chips.appendChild(chip);
+      });
+      if (chips.childElementCount > 0) heading.appendChild(chips);
     }
 
     function renderCourses() {
@@ -1739,10 +1885,14 @@
         toggle.className = "course-group-toggle";
         toggle.setAttribute("aria-expanded", "false");
         const title = document.createElement("span");
-        const time = document.createElement("span");
-        time.className = `course-group-time ${group.timeClass}`;
-        time.textContent = group.minutes;
-        title.append(time, group.suffix);
+        if (group.specialTypes) {
+          appendSpecialToggleContent(title, group);
+        } else {
+          const time = document.createElement("span");
+          time.className = `course-group-time ${group.timeClass}`;
+          time.textContent = group.minutes;
+          title.append(time, group.suffix);
+        }
         const icon = document.createElement("span");
         icon.className = "course-group-icon";
         icon.setAttribute("aria-hidden", "true");
@@ -1757,7 +1907,8 @@
           block.className = single ? "course-title-block is-single" : "course-title-block";
           const heading = document.createElement("p");
           heading.className = "course-title-name";
-          heading.textContent = courseTitle;
+          if (group.specialTypes) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
+          else heading.textContent = courseTitle;
           if (single) {
             const badge = document.createElement("span");
             badge.className = "single-badge";
