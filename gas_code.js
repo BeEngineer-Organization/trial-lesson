@@ -78,7 +78,7 @@ function saveApplication(data) {
     return {
       status: "error",
       lineSent: false,
-      message: duplicated.map(function(title) { return "「" + title + "」"; }).join("、") + "は、1つの日程だけ選んでください。"
+      message: duplicated.map(function(title) { return "「" + title + "」"; }).join("、") + "は、1つの日程・時間帯だけ選んでください。"
     };
   }
   if (!data.lineName && data.userId) {
@@ -113,11 +113,13 @@ function duplicatedSingleCourses(data) {
   var courses = splitCourseLines(data.courseTitles, data.courseDatetimes, data.courses);
   var counts = {};
   var duplicated = [];
+  // 60分コースは同じ講座を1日程だけ、それ以外は同じ講座・同じ日なら1つの時間帯だけ
   for (var i = 0; i < courses.datetimes.length; i++) {
-    if (courseMinutes(courses.datetimes[i]) !== SINGLE_CHOICE_MINUTES) continue;
     var title = String(courses.titles[i] || "");
-    counts[title] = (counts[title] || 0) + 1;
-    if (counts[title] === 2) duplicated.push(title);
+    var day = (String(courses.datetimes[i] || "").match(/^\d{1,2}月\d{1,2}日/) || [""])[0];
+    var key = courseMinutes(courses.datetimes[i]) === SINGLE_CHOICE_MINUTES ? title : title + " " + day;
+    counts[key] = (counts[key] || 0) + 1;
+    if (counts[key] === 2 && duplicated.indexOf(title) === -1) duplicated.push(title);
   }
   return duplicated;
 }

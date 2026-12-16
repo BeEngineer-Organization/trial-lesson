@@ -713,15 +713,16 @@ function validateApplication(data) {
   }
   var singleCounts = {};
   var duplicated = [];
+  // 60分コースは同じ講座を1日程だけ、それ以外は同じ講座・同じ日なら1つの時間帯だけ
   courses.forEach(function(course) {
-    if (!course.single) return;
-    singleCounts[course.title] = (singleCounts[course.title] || 0) + 1;
-    if (singleCounts[course.title] === 2) duplicated.push(course.title);
+    var key = course.single ? course.title : course.title + " " + course.dateText;
+    singleCounts[key] = (singleCounts[key] || 0) + 1;
+    if (singleCounts[key] === 2 && duplicated.indexOf(course.title) === -1) duplicated.push(course.title);
   });
   if (duplicated.length > 0) {
     return {
       ok: false,
-      message: duplicated.map(function(title) { return "「" + title + "」"; }).join("、") + "は、1つの日程だけ選んでください。"
+      message: duplicated.map(function(title) { return "「" + title + "」"; }).join("、") + "は、1つの日程・時間帯だけ選んでください。"
     };
   }
   var full = courses.filter(function(course) { return course.full; });
@@ -1027,7 +1028,8 @@ function uniqueCourses(values, campus) {
       datetime: course.datetime,
       label: label,
       full: course.status === "full",
-      single: course.durationMinutes === SINGLE_CHOICE_MINUTES
+      single: course.durationMinutes === SINGLE_CHOICE_MINUTES,
+      dateText: course.dateText
     });
   }
   if (Array.isArray(values) && values.length !== courses.length) return [];

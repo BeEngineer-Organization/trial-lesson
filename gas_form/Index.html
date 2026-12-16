@@ -1705,6 +1705,7 @@
       let badge = null;
       if (course) {
         label.classList.add("is-date");
+        label.dataset.date = course.dateText;
         badge = seatBadge(course);
         input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText} ${badge.textContent}`);
         text.className = "choice-date";
@@ -1740,12 +1741,24 @@
     }
 
     function uncheckSameTitleSiblings(label) {
-      const block = label.closest(".course-title-block.is-single");
+      const block = label.closest(".course-title-block.is-single, .course-title-block.is-one-per-day");
       if (!block) return;
+      const perDay = block.classList.contains("is-one-per-day");
       block.querySelectorAll(".choice").forEach(choice => {
         if (choice === label) return;
+        if (perDay && choice.dataset.date !== label.dataset.date) return;
         choice.querySelector("input").checked = false;
         choice.classList.remove("is-selected");
+      });
+    }
+
+    // 同じ講座が同じ日に複数の時間帯で開催されているか（その場合は1つの時間帯だけ選べる）
+    function hasSameDaySlots(courses) {
+      const seen = new Set();
+      return courses.some(course => {
+        if (seen.has(course.dateText)) return true;
+        seen.add(course.dateText);
+        return false;
       });
     }
 
@@ -1903,24 +1916,28 @@
         options.hidden = true;
         groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
           const single = group.durationMinutes === SINGLE_CHOICE_MINUTES;
+          const onePerDay = !single && hasSameDaySlots(sameTitleCourses);
           const block = document.createElement("div");
-          block.className = single ? "course-title-block is-single" : "course-title-block";
+          block.className = single
+            ? "course-title-block is-single"
+            : (onePerDay ? "course-title-block is-one-per-day" : "course-title-block");
           const heading = document.createElement("p");
           heading.className = "course-title-name";
           if (group.specialTypes) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
           else heading.textContent = courseTitle;
-          if (single) {
+          if (single || onePerDay) {
             const badge = document.createElement("span");
             badge.className = "single-badge";
-            badge.textContent = "1日程のみ";
-            heading.append(badge);
+            badge.textContent = single ? "1日程のみ" : "時間帯は1つのみ";
+            heading.insertBefore(badge, heading.querySelector(".special-chips"));
           }
           const dates = document.createElement("div");
           dates.className = "course-date-list";
-          let kept = false;
+          const keptKeys = new Set();
           sameTitleCourses.forEach(course => {
-            const keepThis = keep.has(course.label) && !(single && kept);
-            if (keepThis) kept = true;
+            const key = single ? "all" : course.dateText;
+            const keepThis = keep.has(course.label) && !((single || onePerDay) && keptKeys.has(key));
+            if (keepThis) keptKeys.add(key);
             dates.appendChild(createChoice("checkbox", "courses", course.label, keepThis, course));
           });
           block.append(heading, dates);

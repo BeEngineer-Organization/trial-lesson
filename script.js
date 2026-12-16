@@ -431,6 +431,7 @@ function createChoice(type, name, value, checked, course) {
   const text = document.createElement("span");
   if (course) {
     label.classList.add("is-date");
+    label.dataset.date = course.dateText;
     input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText}`);
     text.className = "choice-date";
     appendStyledDatetime(text, course);
@@ -458,21 +459,37 @@ function createChoice(type, name, value, checked, course) {
 }
 
 function uncheckSameTitleSiblings(label) {
-  const block = label.closest(".course-title-block.is-single");
+  const block = label.closest(".course-title-block.is-single, .course-title-block.is-one-per-day");
   if (!block) return;
+  const perDay = block.classList.contains("is-one-per-day");
   block.querySelectorAll(".choice").forEach(choice => {
     if (choice === label) return;
+    if (perDay && choice.dataset.date !== label.dataset.date) return;
     choice.querySelector("input").checked = false;
     choice.classList.remove("is-selected");
   });
 }
 
+// 60分コースは同じ講座を1日程だけ、それ以外は同じ講座・同じ日なら1つの時間帯だけ
 function singleChoiceViolations(courses) {
   const counts = new Map();
-  courses.filter(course => course.durationMinutes === SINGLE_CHOICE_MINUTES).forEach(course => {
-    counts.set(course.title, (counts.get(course.title) || 0) + 1);
+  const duplicated = [];
+  courses.forEach(course => {
+    const key = course.durationMinutes === SINGLE_CHOICE_MINUTES ? course.title : `${course.title} ${course.dateText}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+    if (counts.get(key) === 2 && !duplicated.includes(course.title)) duplicated.push(course.title);
   });
-  return [...counts].filter(([, count]) => count > 1).map(([title]) => title);
+  return duplicated;
+}
+
+// 同じ講座が同じ日に複数の時間帯で開催されているか（その場合は1つの時間帯だけ選べる）
+function hasSameDaySlots(courses) {
+  const seen = new Set();
+  return courses.some(course => {
+    if (seen.has(course.dateText)) return true;
+    seen.add(course.dateText);
+    return false;
+  });
 }
 
 function appendStyledDatetime(container, course) {
@@ -623,24 +640,28 @@ function renderCourses() {
     options.hidden = true;
     groupCoursesByTitle(courses).forEach(([courseTitle, sameTitleCourses]) => {
       const single = group.durationMinutes === SINGLE_CHOICE_MINUTES;
+      const onePerDay = !single && hasSameDaySlots(sameTitleCourses);
       const block = document.createElement("div");
-      block.className = single ? "course-title-block is-single" : "course-title-block";
+      block.className = single
+        ? "course-title-block is-single"
+        : (onePerDay ? "course-title-block is-one-per-day" : "course-title-block");
       const heading = document.createElement("p");
       heading.className = "course-title-name";
       if (group.specialTypes) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
       else heading.textContent = courseTitle;
-      if (single) {
+      if (single || onePerDay) {
         const badge = document.createElement("span");
         badge.className = "single-badge";
-        badge.textContent = "1日程のみ";
-        heading.append(badge);
+        badge.textContent = single ? "1日程のみ" : "時間帯は1つのみ";
+        heading.insertBefore(badge, heading.querySelector(".special-chips"));
       }
       const dates = document.createElement("div");
       dates.className = "course-date-list";
-      let kept = false;
+      const keptKeys = new Set();
       sameTitleCourses.forEach(course => {
-        const keepThis = keep.has(course.label) && !(single && kept);
-        if (keepThis) kept = true;
+        const key = single ? "all" : course.dateText;
+        const keepThis = keep.has(course.label) && !((single || onePerDay) && keptKeys.has(key));
+        if (keepThis) keptKeys.add(key);
         dates.appendChild(createChoice("checkbox", "courses", course.label, keepThis, course));
       });
       block.append(heading, dates);
@@ -1144,7 +1165,7 @@ async function submitApplication() {
   const duplicated = campus ? singleChoiceViolations(campus.courses.filter(course => data.courses.includes(course.label))) : [];
   if (duplicated.length > 0) {
     showStep(3);
-    showError(`${duplicated.map(title => `「${title}」`).join("、")}は、1つの日程だけ選んでください。`);
+    showError(`${duplicated.map(title => `「${title}」`).join("、")}は、1つの日程・時間帯だけ選んでください。`);
     return;
   }
 
