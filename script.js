@@ -1085,6 +1085,9 @@ function showDone(campusName, lineNote) {
 }
 
 function resetForm() {
+  refreshSeats().then(() => {
+    if (isShown("apply-flow")) renderCourses();
+  });
   returnToConfirm = false;
   coursesForCampus = "";
   document.getElementById("apply-form").reset();

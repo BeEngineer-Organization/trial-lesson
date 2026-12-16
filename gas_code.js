@@ -285,11 +285,42 @@ function reserveViaMailGas_(data) {
     if (body.full || body.busy) {
       return { status: "rejected", full: Boolean(body.full), message: body.message };
     }
-    console.error("残席確認に失敗: " + response.getResponseCode() + " " + response.getContentText().slice(0, 300));
+    warnSeatGate_("メールフォーム側の応答：" + (body.message || ("HTTP " + response.getResponseCode())));
   } catch (error) {
-    console.error("残席確認に失敗: " + error);
+    warnSeatGate_(String(error));
   }
   return { status: "unavailable" };
+}
+
+/** 残席の確認を通さずにLINE側で保存したときは、Slackに警告を出す（定員を超えている可能性があるため） */
+function warnSeatGate_(reason) {
+  console.error("残席確認に失敗: " + reason);
+  try {
+    notifySlack_("⚠️ LINE申込を、定員チェックを通さずに保存しました。定員を超えていないか確認してください。\n理由: " + reason);
+  } catch (ignore) {}
+}
+
+/** 設定確認：GASエディタでこの関数を実行すると、メールフォーム側との接続状態をログに出す（何も保存しない） */
+function checkSeatGate() {
+  var config = mailGasConfig_();
+  if (!config) {
+    Logger.log("MAIL_GAS_URL または SEAT_GATE_SECRET が未設定です。");
+    return;
+  }
+  var response = UrlFetchApp.fetch(config.url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({ action: "ping", secret: config.secret }),
+    followRedirects: true,
+    muteHttpExceptions: true
+  });
+  var text = response.getContentText();
+  try {
+    Logger.log(JSON.parse(text).message);
+  } catch (error) {
+    Logger.log("メールフォーム側からJSONが返りませんでした（HTTP " + response.getResponseCode() + "）。MAIL_GAS_URL と、ウェブアプリのアクセス権（全員）を確認してください。\n" + text.slice(0, 300));
+  }
+  Logger.log(JSON.stringify(seatStatus()));
 }
 
 /** LINEの申込画面に出す残席。メールフォームのApps Scriptから受け取り、30秒キャッシュする。 */
@@ -304,7 +335,7 @@ function seatStatus() {
     var body = JSON.parse(response.getContentText() || "{}");
     if (body && body.seats) {
       var result = { status: "success", seats: body.seats };
-      cache.put("seat-status", JSON.stringify(result), 30);
+      cache.put("seat-status", JSON.stringify(result), 15);
       return result;
     }
   } catch (error) {

@@ -2138,6 +2138,32 @@
       showStep(1);
     }
 
+    // 最新の残席を取り直して、講座の表示（受付中・残り○名・満員御礼）を更新する
+    function refreshSeats(done) {
+      if (!(window.google && google.script && google.script.run)) {
+        if (done) done();
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(seats => {
+          CAMPUSES.forEach(campus => {
+            campus.courses.forEach(course => {
+              if (course.remaining === null || course.remaining === undefined) return;
+              const seat = seats && seats[[campus.name, course.title, course.datetime].join("|")];
+              if (!seat) return;
+              course.status = seat.status;
+              course.remaining = seat.remaining;
+            });
+          });
+          renderCourses();
+          if (done) done();
+        })
+        .withFailureHandler(() => {
+          if (done) done();
+        })
+        .getSeats();
+    }
+
     function finishError(message) {
       hideSending();
       const button = document.getElementById("submit-btn");
@@ -2165,6 +2191,7 @@
           hideSending();
           if (!result || !result.ok) {
             finishError(result && result.message ? result.message : "送信できませんでした。もう一度お試しください。");
+            if (result && result.full) refreshSeats();
             return;
           }
           showDone(data.campus, result.mailSent ? "" : (result.message || "確認メールを送信できませんでした。"));
@@ -2259,6 +2286,7 @@
         document.getElementById("consent-step").style.display = "none";
         document.getElementById("apply-flow").style.display = "block";
         showStep(1);
+        refreshSeats();
       });
       document.getElementById("restart-btn").addEventListener("click", resetForm);
       document.getElementById("back-btn").addEventListener("click", closeApplication);

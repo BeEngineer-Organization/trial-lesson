@@ -105,6 +105,7 @@ function doPost(e) {
     return jsonOutput({ ok: false, message: "リクエストを読み取れませんでした。" });
   }
   if (body.action === "lineReserve") return jsonOutput(reserveLineApplication(body));
+  if (body.action === "ping") return jsonOutput(checkLineGate(body));
   return jsonOutput({ ok: false, message: "不明なリクエストです。" });
 }
 
@@ -112,11 +113,33 @@ function jsonOutput(value) {
   return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
 }
 
+/** メールの申込画面から呼ぶ：最新の残席（定員のある日程だけ） */
+function getSeats() {
+  return seatSummary(true).seats;
+}
+
+/** LINE側から設定確認用に呼ばれる。合言葉とLINE申込シートを確認するだけで、何も書き込まない。 */
+function checkLineGate(body) {
+  var props = PropertiesService.getScriptProperties();
+  var secret = props.getProperty("SEAT_GATE_SECRET");
+  if (!secret) return { ok: false, message: "メールフォーム側に SEAT_GATE_SECRET が未設定です。" };
+  if (body.secret !== secret) return { ok: false, message: "SEAT_GATE_SECRET がメールフォーム側と一致しません。" };
+  var lineId = props.getProperty("LINE_SPREADSHEET_ID");
+  if (!lineId) return { ok: false, message: "メールフォーム側に LINE_SPREADSHEET_ID が未設定です。" };
+  try {
+    var sheet = SpreadsheetApp.openById(lineId).getSheetByName(LINE_SHEET_NAME);
+    if (!sheet) return { ok: false, message: "LINE申込のスプレッドシートに「" + LINE_SHEET_NAME + "」シートがありません。" };
+  } catch (error) {
+    return { ok: false, message: "メールフォーム側からLINE申込のスプレッドシートを開けません（" + error + "）。" };
+  }
+  return { ok: true, message: "接続OK：残席の確認とLINE申込の保存は、メールフォーム側でまとめて行われます。" };
+}
+
 /** LINEの申込画面に出す残席（定員のある日程だけ）。キーは 校舎|講座名|日時 */
-function seatSummary() {
+function seatSummary(fresh) {
   try {
     var seats = {};
-    buildCampuses().forEach(function(campus) {
+    buildCampuses(Boolean(fresh)).forEach(function(campus) {
       campus.courses.forEach(function(course) {
         if (course.remaining === null || course.remaining === undefined) return;
         seats[seatKey(campus.name, course.title, course.datetime)] = {
@@ -837,6 +860,7 @@ function validateApplication(data) {
   if (full.length > 0) {
     return {
       ok: false,
+      full: true,
       message: full.map(function(course) {
         return "「" + course.title + " " + course.datetime + "」";
       }).join("、") + "は満員御礼となりました。ほかの日程を選び直してください。"
