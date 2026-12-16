@@ -569,7 +569,7 @@ function setSpecialHeading(heading, course, fallbackTitle) {
   events.filter(event => SPECIAL_EVENTS[event.type]).forEach(event => {
     const chip = document.createElement("span");
     chip.className = `special-chip is-${event.type}`;
-    chip.textContent = `＋ ${SPECIAL_EVENTS[event.type].chip || event.name}`;
+    chip.textContent = SPECIAL_EVENTS[event.type].chip || event.name;
     chips.appendChild(chip);
   });
   if (chips.childElementCount > 0) heading.appendChild(chips);
