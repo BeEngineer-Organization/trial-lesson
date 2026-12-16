@@ -183,7 +183,41 @@ function scheduleDate(year, value) {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+// 残席（定員のある日程だけ）。メールフォームと同じ数を、LINE用Apps Script経由で受け取る。
+async function fetchSeats() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const response = await fetch(`${GAS_URL}?seats=1&t=${Date.now()}`, { cache: "no-store", signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return {};
+    const body = await response.json();
+    return body && body.seats ? body.seats : {};
+  } catch (error) {
+    return {};
+  }
+}
+
+function seatKey(campus, title, datetime) {
+  return [campus, title, datetime].map(value => String(value == null ? "" : value).trim()).join("|");
+}
+
+function applySeats(seats) {
+  CAMPUSES.forEach(campus => {
+    campus.courses.forEach(course => {
+      const seat = seats[seatKey(campus.name, course.title, course.datetime)];
+      course.status = seat ? seat.status : "open";
+      course.remaining = seat ? seat.remaining : null;
+    });
+  });
+}
+
+async function refreshSeats() {
+  applySeats(await fetchSeats());
+}
+
 async function loadCampuses() {
+  const seatsRequest = fetchSeats();
   const response = await fetch(`https://keigo-fujiwara.github.io/new_year_2027_demo/src/new_year_2027/data/schedule.json?t=${Date.now()}`, { cache: "no-store" });
   if (!response.ok) {
     throw new Error("講座情報を読み込めませんでした。");
@@ -227,6 +261,7 @@ async function loadCampuses() {
       courses
     };
   }).filter(campus => campus.name && campus.courses.length > 0);
+  applySeats(await seatsRequest);
 }
 
 function compareCourses(a, b) {
@@ -429,12 +464,20 @@ function createChoice(type, name, value, checked, course) {
   input.checked = Boolean(checked);
   if (input.checked) label.classList.add("is-selected");
   const text = document.createElement("span");
+  let badge = null;
   if (course) {
     label.classList.add("is-date");
     label.dataset.date = course.dateText;
-    input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText}`);
+    badge = seatBadge(course);
+    input.setAttribute("aria-label", `${course.title} ${course.dateText}（${course.weekdayLabel}）${course.timeText} ${badge.textContent}`);
     text.className = "choice-date";
     appendStyledDatetime(text, course);
+    if (course.status === "full") {
+      input.checked = false;
+      input.disabled = true;
+      label.classList.remove("is-selected");
+      label.classList.add("is-full");
+    }
   } else {
     text.textContent = value;
   }
@@ -455,7 +498,24 @@ function createChoice(type, name, value, checked, course) {
     refreshNav(label.closest(".step"));
   });
   label.append(input, text);
+  if (badge) label.appendChild(badge);
   return label;
+}
+
+function seatBadge(course) {
+  const badge = document.createElement("span");
+  badge.className = "seat-badge";
+  if (course.status === "full") {
+    badge.classList.add("is-full");
+    badge.textContent = "満員御礼";
+  } else if (course.status === "few") {
+    badge.classList.add("is-few");
+    badge.textContent = `残り${course.remaining}名`;
+  } else {
+    badge.classList.add("is-open");
+    badge.textContent = "受付中";
+  }
+  return badge;
 }
 
 function uncheckSameTitleSiblings(label) {
@@ -1188,14 +1248,9 @@ async function submitApplication() {
   try {
     const messageText = buildMessage(data);
     const flexMessage = buildFlexMessage(data);
-    const [sent, profile] = await Promise.all([
-      trySendInChat(flexMessage, messageText),
-      getLineProfile()
-    ]);
-    sentInChat = sent.ok;
-    const sendError = sent.message || "";
-    lineDelivered = sentInChat;
+    const profile = await getLineProfile();
     const courseDetails = data.courses.map(courseParts);
+    // 先に保存（残席の確認）し、受け付けられてからLINEへ確認メッセージを送る
     const result = await requestGas({
       ...data,
       courseTitles: courseDetails.map(course => course.title),
@@ -1203,19 +1258,27 @@ async function submitApplication() {
       submittedAt: new Date().toISOString(),
       lineName: profile.displayName,
       userId: profile.userId,
-      messageText: sentInChat ? "" : messageText,
-      flexMessage: sentInChat ? null : flexMessage,
-      deliverLine: !sentInChat
+      messageText: "",
+      flexMessage: null,
+      deliverLine: false
     });
     if (!result || result.status !== "success") {
       const detail = result && result.message ? result.message : "";
-      if (lineDelivered) {
-        throw new Error("LINEへは送信しましたが、スプレッドシートに保存できませんでした。もう一度お試しください。");
+      if (result && result.full) {
+        await refreshSeats();
+        showStep(3);
       }
       throw new Error(detail || "申込を保存できませんでした。");
     }
-    if (result.message) lineNote = result.message;
-    lineDelivered = lineDelivered || Boolean(result.lineSent);
+    const sent = await trySendInChat(flexMessage, messageText);
+    sentInChat = sent.ok;
+    const sendError = sent.message || "";
+    lineDelivered = sentInChat;
+    if (!sentInChat) {
+      const push = await requestGas({ action: "push", userId: profile.userId, messageText, flexMessage }).catch(() => null);
+      if (push && push.message) lineNote = push.message;
+      lineDelivered = Boolean(push && push.lineSent);
+    }
     const deliveryNote = sentInChat
       ? "確認メッセージは、この申込を開いたトークに送りました。"
       : lineDelivered
@@ -1224,11 +1287,7 @@ async function submitApplication() {
     showDone(data.campus, deliveryNote);
   } catch (err) {
     const detail = err && err.message ? err.message : "送信できませんでした。もう一度お試しください。";
-    if (lineDelivered && detail.indexOf("スプレッドシート") === -1) {
-      showError("LINEへは送信しましたが、スプレッドシートに保存できませんでした。もう一度お試しください。");
-    } else {
-      showError(detail);
-    }
+    showError(detail);
     button.disabled = false;
     button.textContent = "申込";
   } finally {

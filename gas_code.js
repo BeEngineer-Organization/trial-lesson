@@ -6,6 +6,14 @@
 // トーク以外（リッチメニューなど）から開いた申込を、公式アカウントから本人のLINEへ送るには
 // スクリプト プロパティ LINE_CHANNEL_ACCESS_TOKEN にチャネルアクセストークンを設定する。
 // 友だち追加時のカードのボタンは、このLIFFを開く。
+//
+// 定員（残席）の管理:
+// 申込の保存は、メールフォームのApps Scriptに頼んで「残席の確認→LINE申込シートへの書き込み」を
+// 1か所でまとめて行う（メールとLINEで同時に最後の1席を取り合っても、定員を超えないため）。
+// スクリプト プロパティ:
+//   MAIL_GAS_URL      メールフォームのウェブアプリURL（.../exec）
+//   SEAT_GATE_SECRET  メールフォーム側と同じ合言葉（任意の長い文字列）
+// 未設定、またはメールフォーム側に届かないときは、これまでどおりこのスクリプトで直接保存する。
 var LIFF_URL = "https://liff.line.me/2011967447-JLPxTrfL";
 var CLOSE_DAYS_BEFORE = 2;
 var SINGLE_CHOICE_MINUTES = 60;
@@ -15,6 +23,10 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.webhook === "1") {
     var last = PropertiesService.getScriptProperties().getProperty("LAST_WEBHOOK") || "";
     return ContentService.createTextOutput(last || "{\"status\":\"none\"}")
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  if (e && e.parameter && e.parameter.seats === "1") {
+    return ContentService.createTextOutput(JSON.stringify(seatStatus()))
       .setMimeType(ContentService.MimeType.JSON);
   }
   if (e && e.parameter && e.parameter.botinfo === "1") {
@@ -33,7 +45,7 @@ function doGet(e) {
   var result;
   try {
     var data = JSON.parse((e && e.parameter && e.parameter.payload) || "{}");
-    result = saveApplication(data);
+    result = handleRequest(data);
   } catch (error) {
     result = { status: "error", lineSent: false, message: "送信できませんでした。もう一度お試しください。" };
   }
@@ -49,7 +61,7 @@ function doPost(e) {
       handleLineWebhook(data);
       return HtmlService.createHtmlOutput("OK");
     }
-    var result = saveApplication(data);
+    var result = handleRequest(data);
     return ContentService.createTextOutput(JSON.stringify(result))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (error) {
@@ -59,6 +71,14 @@ function doPost(e) {
       message: "送信できませんでした。もう一度お試しください。"
     })).setMimeType(ContentService.MimeType.JSON);
   }
+}
+
+function handleRequest(data) {
+  if (data && data.action === "push") {
+    var push = pushLineMessage(data.userId, data.messageText, data.flexMessage);
+    return { status: "success", lineSent: push.ok, message: push.ok ? "" : push.message };
+  }
+  return saveApplication(data);
 }
 
 function saveApplication(data) {
@@ -84,7 +104,11 @@ function saveApplication(data) {
   if (!data.lineName && data.userId) {
     data.lineName = getLineDisplayName(data.userId);
   }
-  appendApplication(data);
+  var gate = reserveViaMailGas_(data);
+  if (gate.status === "rejected") {
+    return { status: "error", full: Boolean(gate.full), lineSent: false, message: gate.message };
+  }
+  if (gate.status !== "saved") appendApplication(data);
   notifyLineApplication_(data);
   var lineSent = false;
   var lineMessage = "";
@@ -176,14 +200,27 @@ function getLineDisplayName(userId) {
   }
 }
 
-function appendApplication(data) {
+function applicationSheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName("LINE申込");
   if (!sheet) {
     sheet = ss.insertSheet("LINE申込", 0);
   }
   if (!hasCurrentHeaders(sheet)) ensureApplicationSheet(sheet);
+  return sheet;
+}
 
+function appendApplication(data) {
+  var sheet = applicationSheet();
+  var rows = applicationRows(data);
+  var firstRow = sheet.getLastRow() + 1;
+  ensureRowCapacity(sheet, firstRow + rows.length - 1);
+  sheet.getRange(firstRow, 1, rows.length, HEADERS.length).setValues(rows);
+
+  layoutNewRows(sheet, firstRow, rows);
+}
+
+function applicationRows(data) {
   var courses = splitCourseLines(data.courseTitles, data.courseDatetimes, data.courses);
   var courseCount = Math.max(courses.titles.length, courses.datetimes.length, 1);
   var submittedAt = data.submittedAt ? new Date(data.submittedAt) : new Date();
@@ -202,11 +239,78 @@ function appendApplication(data) {
       data.lineName || ""
     ]);
   }
-  var firstRow = sheet.getLastRow() + 1;
-  ensureRowCapacity(sheet, firstRow + rows.length - 1);
-  sheet.getRange(firstRow, 1, rows.length, HEADERS.length).setValues(rows);
+  return rows;
+}
 
-  layoutNewRows(sheet, firstRow, rows);
+function mailGasConfig_() {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty("MAIL_GAS_URL");
+  var secret = props.getProperty("SEAT_GATE_SECRET");
+  return url && secret ? { url: url, secret: secret } : null;
+}
+
+/**
+ * メールフォームのApps Scriptに、残席の確認とLINE申込シートへの書き込みをまとめて頼む。
+ * 戻り値 status: saved（保存済み） / rejected（満員御礼などで受付不可） / unavailable（頼めなかった）
+ */
+function reserveViaMailGas_(data) {
+  var config = mailGasConfig_();
+  if (!config) return { status: "unavailable" };
+  try {
+    var sheet = applicationSheet();
+    var rows = applicationRows(data);
+    var response = UrlFetchApp.fetch(config.url, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({
+        action: "lineReserve",
+        secret: config.secret,
+        rows: rows.map(function(row) {
+          return row.map(function(value) { return value instanceof Date ? value.toISOString() : value; });
+        })
+      }),
+      followRedirects: true,
+      muteHttpExceptions: true
+    });
+    var body = JSON.parse(response.getContentText() || "{}");
+    if (body.ok) {
+      CacheService.getScriptCache().remove("seat-status");
+      try {
+        layoutNewRows(sheet, Number(body.firstRow), rows);
+      } catch (layoutError) {
+        console.warn("LINE申込シートの体裁調整に失敗: " + layoutError);
+      }
+      return { status: "saved" };
+    }
+    if (body.full || body.busy) {
+      return { status: "rejected", full: Boolean(body.full), message: body.message };
+    }
+    console.error("残席確認に失敗: " + response.getResponseCode() + " " + response.getContentText().slice(0, 300));
+  } catch (error) {
+    console.error("残席確認に失敗: " + error);
+  }
+  return { status: "unavailable" };
+}
+
+/** LINEの申込画面に出す残席。メールフォームのApps Scriptから受け取り、30秒キャッシュする。 */
+function seatStatus() {
+  var config = mailGasConfig_();
+  if (!config) return { status: "success", seats: {} };
+  var cache = CacheService.getScriptCache();
+  var stored = cache.get("seat-status");
+  if (stored) return JSON.parse(stored);
+  try {
+    var response = UrlFetchApp.fetch(config.url + "?seats=1", { followRedirects: true, muteHttpExceptions: true });
+    var body = JSON.parse(response.getContentText() || "{}");
+    if (body && body.seats) {
+      var result = { status: "success", seats: body.seats };
+      cache.put("seat-status", JSON.stringify(result), 30);
+      return result;
+    }
+  } catch (error) {
+    console.error("残席の取得に失敗: " + error);
+  }
+  return { status: "error", seats: {} };
 }
 
 function hasCurrentHeaders(sheet) {

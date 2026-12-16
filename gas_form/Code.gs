@@ -31,9 +31,17 @@
  * schedule.json の各日程に "capacity": 定員 を書くと、残席を表示する。
  * 全日程に同じ定員を使うときは、最上位に "defaultCapacity": 8 、
  * 種類ごとに変えるときは "defaultCapacity": { "trial": 8, "advanced": 6, "tour": 6 } と書く。
- * 定員のない日程は「受付中」と表示し、満席にはしない。
+ * 種類ごとの定員は、同時開催の特別企画（tour / special）を優先し、なければ日程の最初の講座の種類を使う。
+ * 残りが FEW_SEATS 名以下で「残り○名」、0名で「満員御礼」（灰色・選択不可）と表示する。
+ * 定員のない日程は「受付中」と表示し、満員にはしない。
  * 申込数は、このフォームの回答シートと、LINE申込のシート「LINE申込」を合算する。
  * LINE申込のスプレッドシートは、スクリプト プロパティ LINE_SPREADSHEET_ID にIDを設定する。
+ *
+ * LINE申込の受付窓口（定員を超えないよう、残席の確認と書き込みをこのスクリプトの1か所で行う）:
+ * LINE側のApps Scriptから doPost（action: lineReserve）で呼ばれ、同じロックの中で
+ * 残席を確認してから「LINE申込」シートへ書き込む。
+ * スクリプト プロパティ SEAT_GATE_SECRET に、LINE側と同じ合言葉を設定する。
+ * LINEの申込画面の残席表示は doGet（?seats=1）で返す。
  */
 var PRIVACY_POLICY_URL = "https://be-engineer.tech/privacy_policy";
 var SENDER_NAME = "BeEngineer";
@@ -59,7 +67,7 @@ var QUESTIONS = [
   { title: "電話番号", type: FormApp.ItemType.TEXT }
 ];
 
-var FEW_SEATS = 3;
+var FEW_SEATS = 5;
 var SEAT_CACHE_KEY = "seat-counts";
 var LINE_SHEET_NAME = "LINE申込";
 var SCHEDULE_URL = "https://keigo-fujiwara.github.io/new_year_2027_demo/src/new_year_2027/data/schedule.json";
@@ -77,13 +85,113 @@ var MAP_URLS = {
   "飯田橋校": "https://www.google.com/maps?ll=35.698746,139.74434&z=15&t=m&hl=ja&gl=JP&mapclient=embed&cid=12377484610677427337"
 };
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.seats === "1") {
+    return jsonOutput(seatSummary());
+  }
   var template = HtmlService.createTemplateFromFile("Index");
   template.viewJson = JSON.stringify(getViewModel()).replace(/</g, "\\u003c");
   return template.evaluate()
     .setTitle("春の無料体験講座の申込")
     .addMetaTag("viewport", "width=device-width, initial-scale=1")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function doPost(e) {
+  var body = {};
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+  } catch (error) {
+    return jsonOutput({ ok: false, message: "リクエストを読み取れませんでした。" });
+  }
+  if (body.action === "lineReserve") return jsonOutput(reserveLineApplication(body));
+  return jsonOutput({ ok: false, message: "不明なリクエストです。" });
+}
+
+function jsonOutput(value) {
+  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** LINEの申込画面に出す残席（定員のある日程だけ）。キーは 校舎|講座名|日時 */
+function seatSummary() {
+  try {
+    var seats = {};
+    buildCampuses().forEach(function(campus) {
+      campus.courses.forEach(function(course) {
+        if (course.remaining === null || course.remaining === undefined) return;
+        seats[seatKey(campus.name, course.title, course.datetime)] = {
+          status: course.status,
+          remaining: course.remaining
+        };
+      });
+    });
+    return { status: "success", seats: seats };
+  } catch (error) {
+    return { status: "error", seats: {} };
+  }
+}
+
+/**
+ * LINE申込を、残席を確認したうえで「LINE申込」シートへ書き込む。
+ * body.rows は LINE申込シートの列（送信日時, 新学年, 校舎, 講座名, 日時, 参加者氏名, 学校名, 電話番号, LINE表示名）。
+ */
+function reserveLineApplication(body) {
+  var secret = PropertiesService.getScriptProperties().getProperty("SEAT_GATE_SECRET");
+  if (!secret || body.secret !== secret) return { ok: false, message: "認証に失敗しました。" };
+  var rows = Array.isArray(body.rows) ? body.rows : [];
+  if (rows.length === 0 || rows.length > 20) return { ok: false, message: "申込内容が不足しています。" };
+  var lineId = PropertiesService.getScriptProperties().getProperty("LINE_SPREADSHEET_ID");
+  if (!lineId) return { ok: false, message: "LINE_SPREADSHEET_ID が未設定です。" };
+
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try {
+    locked = lock.tryLock(15000);
+    if (!locked) {
+      return { ok: false, busy: true, message: "送信が混み合っています。少し待ってから、もう一度お試しください。" };
+    }
+    var campusName = String(rows[0][2] || "");
+    var campus = findOpenCampus(campusName, true);
+    var full = [];
+    if (campus) {
+      rows.forEach(function(row) {
+        var title = String(row[3] || "");
+        var datetime = String(row[4] || "");
+        var course = campus.courses.filter(function(item) {
+          return item.title === title && item.datetime === datetime;
+        })[0];
+        if (course && course.status === "full") full.push("「" + title + " " + datetime + "」");
+      });
+    }
+    if (full.length > 0) {
+      return { ok: false, full: true, message: full.join("、") + "は満員御礼となりました。ほかの日程を選び直してください。" };
+    }
+    var sheet = SpreadsheetApp.openById(lineId).getSheetByName(LINE_SHEET_NAME);
+    if (!sheet) return { ok: false, message: "「" + LINE_SHEET_NAME + "」シートが見つかりません。" };
+    var values = rows.map(function(row) {
+      var copy = row.slice(0, 9);
+      while (copy.length < 9) copy.push("");
+      var submittedAt = new Date(copy[0]);
+      copy[0] = isNaN(submittedAt.getTime()) ? new Date() : submittedAt;
+      return copy;
+    });
+    var firstRow = sheet.getLastRow() + 1;
+    if (firstRow + values.length - 1 > sheet.getMaxRows()) {
+      sheet.insertRowsAfter(sheet.getMaxRows(), firstRow + values.length - 1 - sheet.getMaxRows());
+    }
+    sheet.getRange(firstRow, 1, values.length, 9).setValues(values);
+    SpreadsheetApp.flush();
+    CacheService.getScriptCache().remove(SEAT_CACHE_KEY);
+    return { ok: true, firstRow: firstRow, count: values.length };
+  } catch (error) {
+    return { ok: false, message: friendlyError(error) };
+  } finally {
+    if (locked) {
+      try {
+        lock.releaseLock();
+      } catch (ignore) {}
+    }
+  }
 }
 
 function prepareGoogleForm() {
@@ -731,7 +839,7 @@ function validateApplication(data) {
       ok: false,
       message: full.map(function(course) {
         return "「" + course.title + " " + course.datetime + "」";
-      }).join("、") + "は満席になりました。ほかの日程を選び直してください。"
+      }).join("、") + "は満員御礼となりました。ほかの日程を選び直してください。"
     };
   }
 
@@ -1147,9 +1255,12 @@ function resolveCapacity(schedule, item) {
   var defaults = schedule.defaultCapacity;
   if (typeof defaults === "number") return defaults > 0 ? defaults : 0;
   if (defaults && typeof defaults === "object") {
-    var type = item && item.events && item.events[0] ? item.events[0].type : "";
-    var value = Number(defaults[type]);
-    if (value > 0) return value;
+    var types = specialEventTypes(item || {});
+    if (item && item.events && item.events[0]) types.push(item.events[0].type);
+    for (var i = 0; i < types.length; i += 1) {
+      var value = Number(defaults[types[i]]);
+      if (value > 0) return value;
+    }
   }
   return 0;
 }

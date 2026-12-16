@@ -1767,10 +1767,10 @@
       badge.className = "seat-badge";
       if (course.status === "full") {
         badge.classList.add("is-full");
-        badge.textContent = "満席";
+        badge.textContent = "満員御礼";
       } else if (course.status === "few") {
         badge.classList.add("is-few");
-        badge.textContent = `残り${course.remaining}席`;
+        badge.textContent = `残り${course.remaining}名`;
       } else {
         badge.classList.add("is-open");
         badge.textContent = "受付中";
