@@ -1473,6 +1473,8 @@
     const PHASE_STEPS = [[1], [2], [3], [4, 5, 6, 7], [8]];
     let currentPhase = 0;
     const SINGLE_CHOICE_MINUTES = 60;
+    // 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type → 表示名）
+    const SPECIAL_EVENT_LABELS = { tour: "大学見学", special: "保護者向けセミナー" };
 
     function isSinglePage() {
       if (SP_SINGLE_PAGE) return true;
@@ -1701,7 +1703,11 @@
           };
         });
       if (courses.some(course => course.special)) {
-        groups.push({ minutes: "特別企画", suffix: "大学見学", durationMinutes: 0, timeClass: "is-special", matches: course => course.special });
+        const suffix = Object.keys(SPECIAL_EVENT_LABELS)
+          .filter(type => courses.some(course => (course.specialTypes || []).includes(type)))
+          .map(type => SPECIAL_EVENT_LABELS[type])
+          .join("・") || "大学見学";
+        groups.push({ minutes: "特別企画", suffix, durationMinutes: 0, timeClass: "is-special", matches: course => course.special });
       }
       return groups;
     }

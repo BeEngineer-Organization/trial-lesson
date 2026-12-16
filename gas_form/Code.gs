@@ -1092,7 +1092,7 @@ function buildCampuses(freshSeats) {
       courses.push({
         title: title,
         tags: tags,
-        special: (item.events || []).some(function(event) { return event.type === "tour"; }),
+        specialTypes: specialEventTypes(item),
         capacity: resolveCapacity(schedule, item),
         date: date,
         start: time[0],
@@ -1115,13 +1115,23 @@ function buildCampuses(freshSeats) {
         return isCourseOpen(course.date, 2);
       }).map(function(course) {
         var view = formatCourse(course);
-        view.special = course.special;
+        view.special = course.specialTypes.length > 0;
+        view.specialTypes = course.specialTypes;
         applySeats(view, course.capacity, counts[seatKey(campus.name, view.title, view.datetime)] || 0);
         return view;
       })
     };
   }).filter(function(campus) {
     return campus.courses.length > 0;
+  });
+}
+
+// 「特別企画」として別枠に表示する同時開催イベントの種類（大学見学・保護者向けセミナー）
+var SPECIAL_EVENT_TYPES = ["tour", "special"];
+
+function specialEventTypes(item) {
+  return (item.events || []).map(function(event) { return event.type; }).filter(function(type) {
+    return SPECIAL_EVENT_TYPES.indexOf(type) !== -1;
   });
 }
 

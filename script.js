@@ -125,7 +125,8 @@ function formatCourse(course) {
     durationMinutes,
     label: `${course.title} ${datetime}`,
     date: course.date,
-    special: Boolean(course.special)
+    special: Boolean(course.special),
+    specialTypes: course.specialTypes || []
   };
 }
 
@@ -153,6 +154,8 @@ const MAP_URLS = {
 
 const VISIBLE_MONTHS = [2];
 const SINGLE_CHOICE_MINUTES = 60;
+// 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type → 表示名）
+const SPECIAL_EVENT_LABELS = { tour: "大学見学", special: "保護者向けセミナー" };
 
 function isVisibleItem(item) {
   const month = Number(String(item.date || "").split("/")[0]);
@@ -185,13 +188,15 @@ async function loadCampuses() {
       const time = String(item.time || "").split("-");
       const date = scheduleDate(year, item.date);
       const title = (item.events || []).map(event => event.name).filter(Boolean).join("・");
+      const specialTypes = (item.events || []).map(event => event.type).filter(type => type in SPECIAL_EVENT_LABELS);
       return {
         title,
         date,
         start: time[0] || "",
         end: time[1] || "",
         holiday: holidays.has(item.date),
-        special: (item.events || []).some(event => event.type === "tour")
+        special: specialTypes.length > 0,
+        specialTypes
       };
     }).filter(course => course.title && course.date && course.start && course.end)
       .sort(compareCourses)
@@ -495,7 +500,11 @@ function courseGroups(courses) {
       };
     });
   if (courses.some(course => course.special)) {
-    groups.push({ minutes: "特別企画", suffix: "大学見学", durationMinutes: 0, timeClass: "is-special", matches: course => course.special });
+    const suffix = Object.keys(SPECIAL_EVENT_LABELS)
+      .filter(type => courses.some(course => (course.specialTypes || []).includes(type)))
+      .map(type => SPECIAL_EVENT_LABELS[type])
+      .join("・") || "大学見学";
+    groups.push({ minutes: "特別企画", suffix, durationMinutes: 0, timeClass: "is-special", matches: course => course.special });
   }
   return groups;
 }
