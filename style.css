@@ -1011,8 +1011,10 @@ button.confirm-item {
 }
 
 .seat-badge.is-few {
-  background: #f08c00;
-  color: #fff;
+  border: 1px solid #c2410c;
+  background: #fff1e6;
+  color: #c2410c;
+  font-size: 13px;
 }
 
 .seat-badge.is-full {
