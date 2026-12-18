@@ -32,8 +32,17 @@
  * 全日程に同じ定員を使うときは、最上位に "defaultCapacity": 8 、
  * 種類ごとに変えるときは "defaultCapacity": { "trial": 8, "advanced": 6, "tour": 6 } と書く。
  * 種類ごとの定員は、同時開催の特別企画（tour / special）を優先し、なければ日程の最初の講座の種類を使う。
- * 残りが FEW_SEATS 名以下で「残り○名」、0名で「満員御礼」（灰色・選択不可）と表示する。
+ * 残りが FEW_SEATS 名以下（申込が1件以上あるとき）で「残り○名」、0名で「満員御礼」（灰色・選択不可）と表示する。
  * 定員のない日程は「受付中」と表示し、満員にはしない。
+ *
+ * 講座マスタ（スクリプト プロパティ MASTER_SPREADSHEET_ID を設定したとき。上の capacity より優先）:
+ * 「講座マスタ」シートの 人数上限 を定員に使い、申込人数は
+ *   講座マスタの 申込人数（体験講座申込管理のうち、キャンセルでない行）
+ *   ＋ まだ体験講座申込管理へ反映されていない申込（メール・LINE申込シートの行数 − 申込管理のメール・LINE経由の行数）
+ * で数える（反映の時間差があっても、定員を超えて受け付けないため）。
+ * フォームの講座と講座マスタは「実施校舎＋実施日（月日）＋開始時刻」で対応させる。講座内容の表記は見ない。
+ * キャンセルは、体験講座申込管理の キャンセル にチェックを入れると、その席が空く。
+ * 講座マスタにない日程、人数上限が空欄の日程は「受付中」（定員なし）として扱う。
  * 申込数は、このフォームの回答シートと、LINE申込のシート「LINE申込」を合算する。
  * LINE申込のスプレッドシートは、スクリプト プロパティ LINE_SPREADSHEET_ID にIDを設定する。
  *
@@ -67,8 +76,14 @@ var QUESTIONS = [
   { title: "電話番号", type: FormApp.ItemType.TEXT }
 ];
 
-var FEW_SEATS = 5;
+// 残りがこの数以下になったら「残り○名」と表示する（申込が1件も入っていないうちは「受付中」）
+var FEW_SEATS = 3;
 var SEAT_CACHE_KEY = "seat-counts";
+var MASTER_CACHE_KEY = "master-seats";
+var MASTER_SHEET_NAME = "講座マスタ";
+var MANAGE_SHEET_NAME = "体験講座申込管理";
+// 体験講座申込管理の「申込経路」で、メール・LINE申込シートから反映された行とみなす値（部分一致）
+var SYNCED_ROUTES = ["メール", "LINE"];
 var LINE_SHEET_NAME = "LINE申込";
 var SCHEDULE_URL = "https://keigo-fujiwara.github.io/new_year_2027_demo/src/new_year_2027/data/schedule.json";
 var LINE_URLS = {
@@ -1205,7 +1220,8 @@ function buildCampuses(freshSeats) {
   var holidays = {};
   (schedule.holidays || []).forEach(function(value) { holidays[value] = true; });
   var items = Array.isArray(schedule.items) ? schedule.items : [];
-  var counts = items.some(function(item) { return resolveCapacity(schedule, item) > 0; })
+  var master = masterSeats(freshSeats);
+  var counts = master || items.some(function(item) { return resolveCapacity(schedule, item) > 0; })
     ? applicationCounts(freshSeats)
     : {};
   return (schedule.campuses || []).filter(function(campus) {
@@ -1255,7 +1271,18 @@ function buildCampuses(freshSeats) {
         view.special = course.specialTypes.length > 0;
         view.specialTypes = course.specialTypes;
         view.events = course.events;
-        applySeats(view, course.capacity, counts[seatKey(campus.name, view.title, view.datetime)] || 0);
+        if (master) {
+          var key = masterKey(campus.name, view.datetime);
+          var row = master.rows[key];
+          if (row && row.capacity > 0) {
+            var unsynced = Math.max((counts[MASTER_COUNT_PREFIX + key] || 0) - (master.synced[row.id] || 0), 0);
+            applySeats(view, row.capacity, row.applied + unsynced);
+          } else {
+            applySeats(view, 0, 0);
+          }
+        } else {
+          applySeats(view, course.capacity, counts[seatKey(campus.name, view.title, view.datetime)] || 0);
+        }
         return view;
       })
     };
@@ -1297,7 +1324,7 @@ function applySeats(view, capacity, applied) {
   }
   var remaining = Math.max(capacity - applied, 0);
   view.remaining = remaining;
-  view.status = remaining === 0 ? "full" : (remaining <= FEW_SEATS ? "few" : "open");
+  view.status = remaining === 0 ? "full" : (remaining <= FEW_SEATS && remaining < capacity ? "few" : "open");
 }
 
 function seatKey(campus, title, datetime) {
@@ -1331,6 +1358,82 @@ function applicationCounts(fresh) {
   return counts;
 }
 
+var MASTER_COUNT_PREFIX = "master:";
+
+/** 校舎＋月日＋開始時刻 のキー。例：飯田橋校|2/11|11:00 */
+function masterKey(campus, dateText, startText) {
+  var text = String(dateText || "");
+  var date = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/) || text.match(/(?:\d{4}[\/-])?(\d{1,2})[\/-](\d{1,2})/);
+  var timeSource = startText === undefined ? text.replace(/^.*?日[^0-9]*/, "") : String(startText || "");
+  var time = timeSource.match(/(\d{1,2}):(\d{2})/);
+  if (!date || !time) return "";
+  return [
+    String(campus || "").replace(/^\s+|\s+$/g, ""),
+    Number(date[1]) + "/" + Number(date[2]),
+    Number(time[1]) + ":" + time[2]
+  ].join("|");
+}
+
+/**
+ * 講座マスタの人数上限・申込人数と、体験講座申込管理へ反映済みのメール・LINE申込の数。
+ * MASTER_SPREADSHEET_ID が未設定なら null（schedule.json の capacity を使う）。
+ */
+function masterSeats(fresh) {
+  var id = PropertiesService.getScriptProperties().getProperty("MASTER_SPREADSHEET_ID");
+  if (!id) return null;
+  var cache = CacheService.getScriptCache();
+  if (!fresh) {
+    var stored = cache.get(MASTER_CACHE_KEY);
+    if (stored) return JSON.parse(stored);
+  }
+  var result = { rows: {}, synced: {} };
+  try {
+    var ss = SpreadsheetApp.openById(id);
+    var master = ss.getSheetByName(MASTER_SHEET_NAME);
+    if (master && master.getLastRow() >= 2) {
+      var values = master.getRange(1, 1, master.getLastRow(), master.getLastColumn()).getDisplayValues();
+      var h = values[0].map(function(value) { return String(value || "").replace(/\s/g, ""); });
+      var col = {
+        id: h.indexOf("講座id"),
+        campus: h.indexOf("実施校舎"),
+        date: h.indexOf("実施日"),
+        start: h.indexOf("開始時刻"),
+        capacity: h.indexOf("人数上限"),
+        applied: h.indexOf("申込人数")
+      };
+      for (var r = 1; r < values.length; r += 1) {
+        var row = values[r];
+        var key = masterKey(row[col.campus], row[col.date], row[col.start]);
+        if (!key || !String(row[col.id] || "").trim()) continue;
+        result.rows[key] = {
+          id: String(row[col.id]).trim(),
+          capacity: Number(row[col.capacity]) || 0,
+          applied: Number(row[col.applied]) || 0
+        };
+      }
+    }
+    var manage = ss.getSheetByName(MANAGE_SHEET_NAME);
+    if (manage && manage.getLastRow() >= 2) {
+      var rows = manage.getRange(1, 1, manage.getLastRow(), manage.getLastColumn()).getDisplayValues();
+      var mh = rows[0].map(function(value) { return String(value || "").replace(/\s/g, ""); });
+      var idIndex = mh.indexOf("講座id");
+      var routeIndex = mh.indexOf("申込経路");
+      for (var m = 1; m < rows.length; m += 1) {
+        var courseId = String(rows[m][idIndex] || "").trim();
+        var route = String(routeIndex >= 0 ? rows[m][routeIndex] : "");
+        if (!courseId) continue;
+        var synced = SYNCED_ROUTES.some(function(value) { return route.indexOf(value) !== -1; });
+        if (synced) result.synced[courseId] = (result.synced[courseId] || 0) + 1;
+      }
+    }
+  } catch (error) {
+    Logger.log("講座マスタを読めませんでした: " + error);
+    return null;
+  }
+  cache.put(MASTER_CACHE_KEY, JSON.stringify(result), 60);
+  return result;
+}
+
 function countApplications(sheet, counts) {
   var lastRow = sheet.getLastRow();
   var lastColumn = sheet.getLastColumn();
@@ -1345,7 +1448,29 @@ function countApplications(sheet, counts) {
     if (!String(values[row][titleIndex] || "").trim()) continue;
     var key = seatKey(values[row][campusIndex], values[row][titleIndex], values[row][timeIndex]);
     counts[key] = (counts[key] || 0) + 1;
+    var mKey = masterKey(values[row][campusIndex], values[row][timeIndex]);
+    if (mKey) counts[MASTER_COUNT_PREFIX + mKey] = (counts[MASTER_COUNT_PREFIX + mKey] || 0) + 1;
   }
+}
+
+/** 講座マスタとの対応と残席をログに出す（確認用。GASエディタから実行） */
+function showMasterSeats() {
+  var master = masterSeats(true);
+  if (!master) {
+    Logger.log("MASTER_SPREADSHEET_ID が未設定か、講座マスタを開けません。");
+    return;
+  }
+  var lines = [];
+  buildCampuses(true).forEach(function(campus) {
+    campus.courses.forEach(function(course) {
+      var key = masterKey(campus.name, course.datetime);
+      var row = master.rows[key];
+      lines.push(campus.name + " " + course.datetime + " " + course.title + " → " + (row
+        ? "講座id " + row.id + "／上限 " + (row.capacity || "なし") + "／残り " + (course.remaining === null ? "-" : course.remaining) + "（" + course.status + "）"
+        : "講座マスタに該当なし（定員なし）"));
+    });
+  });
+  Logger.log(lines.join("\n"));
 }
 
 function showSeatCounts() {
