@@ -24,6 +24,8 @@ function isSinglePage() {
 }
 
 const INPUT_STEPS = [1, 2, 3, 4, 5, 6];
+const LAST_INPUT_STEP = 6;
+const CONFIRM_STEP = 7;
 const FIELD_ERRORS = {
   1: "※ まだ選択されていません。",
   2: "※ まだ選択されていません。",
@@ -425,6 +427,20 @@ function syncCoursesForCampus() {
   renderCourses();
 }
 
+function isConsentChecked() {
+  const box = document.getElementById("consent-agree");
+  return Boolean(box && box.checked);
+}
+
+// 同意チェックの状態を、ボタン（確認画面へ）と見た目に反映する
+function updateConsentState() {
+  const checked = isConsentChecked();
+  document.getElementById("consent-agree").closest(".consent-agree").classList.toggle("is-checked", checked);
+  if (checked) document.getElementById("consent-error").hidden = true;
+  document.getElementById("to-confirm-btn").disabled = !checked;
+  refreshNav(stepElement(LAST_INPUT_STEP));
+}
+
 function goConfirmFromSinglePage() {
   const invalid = INPUT_STEPS.filter(stepNumber => !isStepValid(stepNumber));
   INPUT_STEPS.forEach(stepNumber => setFieldError(stepNumber, invalid.includes(stepNumber)));
@@ -432,7 +448,12 @@ function goConfirmFromSinglePage() {
     stepElement(invalid[0]).scrollIntoView({ behavior: "smooth", block: "start" });
     return;
   }
-  showStep(7);
+  if (!isConsentChecked()) {
+    document.getElementById("consent-error").hidden = false;
+    document.getElementById("consent-check").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  showStep(CONFIRM_STEP);
 }
 
 function refreshNav(step) {
@@ -442,7 +463,7 @@ function refreshNav(step) {
   updateStepper();
   const nextBtn = step.querySelector(".next-btn");
   if (!nextBtn) return;
-  nextBtn.disabled = !isStepValid(stepNumber);
+  nextBtn.disabled = !isStepValid(stepNumber) || (stepNumber === LAST_INPUT_STEP && !isConsentChecked());
   if (returnToConfirm && stepNumber === 2) {
     nextBtn.textContent = "無料体験講座を選ぶ";
   } else if (returnToConfirm) {
@@ -863,6 +884,7 @@ function showStep(stepNumber) {
 function goNext(step) {
   const stepNumber = Number(step.dataset.step);
   if (!isStepValid(stepNumber)) return;
+  if (stepNumber === LAST_INPUT_STEP && !isConsentChecked()) return;
   if (isSinglePage() && isEditingSinglePage()) {
     goConfirmFromSinglePage();
     return;
@@ -1100,8 +1122,8 @@ function resetForm() {
   INPUT_STEPS.forEach(stepNumber => setFieldError(stepNumber, false));
   renderCampusPreview();
   document.getElementById("done-step").style.display = "none";
-  document.getElementById("apply-flow").style.display = "none";
-  document.getElementById("consent-step").style.display = "block";
+  document.getElementById("apply-flow").style.display = "block";
+  updateConsentState();
   showStep(1);
 }
 
@@ -1311,9 +1333,7 @@ function handleEnterKey(event) {
   if (!document.getElementById("loading-overlay").hidden) return;
 
   let button = null;
-  if (isShown("consent-step")) {
-    button = document.getElementById("consent-btn");
-  } else if (isShown("apply-flow") && isSinglePage()) {
+  if (isShown("apply-flow") && isSinglePage()) {
     if (document.getElementById("apply-form").classList.contains("is-confirming")) {
       button = document.getElementById("submit-btn");
     } else {
@@ -1412,7 +1432,7 @@ async function ensureChatPermission() {
 
 async function startApplication() {
   if (typeof liff !== "undefined" && openedFromChat()) await ensureChatPermission();
-  document.getElementById("consent-step").style.display = "none";
+  document.getElementById("status").style.display = "none";
   document.getElementById("apply-flow").style.display = "block";
   showStep(1);
 }
@@ -1469,7 +1489,7 @@ function setupForm() {
     if (query.addEventListener) query.addEventListener("change", onLayoutChange);
     else if (query.addListener) query.addListener(onLayoutChange);
   }
-  document.getElementById("consent-btn").addEventListener("click", startApplication);
+  document.getElementById("consent-agree").addEventListener("change", updateConsentState);
   document.getElementById("campus-preview-toggle").addEventListener("click", toggleCampusPreview);
   document.getElementById("restart-btn").addEventListener("click", resetForm);
   document.getElementById("back-btn").addEventListener("click", closeLine);
@@ -1512,14 +1532,11 @@ function startLiff() {
         liff.login();
         return;
       }
-      showConsent();
+      startApplication();
     })
     .catch(err => {
       showError(`初期化エラー: ${err.message || err}`);
     });
 }
 
-function showConsent() {
-  document.getElementById("status").style.display = "none";
-  document.getElementById("consent-step").style.display = "block";
-}
+
