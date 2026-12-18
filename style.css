@@ -210,11 +210,22 @@ h2 {
 
 /* 個人情報の同意（最後の入力欄の下。チェックしないと確認画面へ進めない） */
 .consent-check {
-  margin: 8px 0 16px;
+  position: relative;
+  margin: 48px 0 16px;
   padding: 14px;
   border: 1px solid #a9deb2;
   border-radius: 10px;
   background: #f4fbf6;
+}
+
+/* ほかの項目と同じ区切り線を、同意セクションの上にも入れる */
+.consent-check::before {
+  content: "";
+  position: absolute;
+  top: -25px;
+  left: -1px;
+  right: -1px;
+  border-top: 1px solid #e6e6e6;
 }
 
 .consent-check .consent-title {
