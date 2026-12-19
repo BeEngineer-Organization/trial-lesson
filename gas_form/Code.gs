@@ -1291,7 +1291,7 @@ function buildCampuses(freshSeats) {
   });
 }
 
-// 「特別企画」として別枠に表示する同時開催イベントの種類（大学見学・保護者向け 特別セミナー）
+// 同時開催の特別企画の種類（大学見学・保護者向け 特別セミナー）。講座時間ごとのコース内に表示する。
 var SPECIAL_EVENT_TYPES = ["tour", "special"];
 
 function specialEventTypes(item) {

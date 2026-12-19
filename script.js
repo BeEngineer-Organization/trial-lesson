@@ -157,7 +157,7 @@ const MAP_URLS = {
 
 const VISIBLE_MONTHS = [2];
 const SINGLE_CHOICE_MINUTES = 60;
-// 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type ごと）
+// 同時開催の特別企画（schedule.json の events[].type ごと）
 // label: 見出しの名前 / lead: 見出しの下の説明 / chip: 講座名の下のタグ（省略時は schedule.json のイベント名）
 const SPECIAL_EVENTS = {
   tour: {
@@ -597,32 +597,27 @@ function groupCoursesByTitle(courses) {
   return [...groups.entries()];
 }
 
+function groupExtra(groupCourses) {
+  if (groupCourses.some(course => (course.specialTypes || []).includes("tour"))) return "大学見学参加はこちら！";
+  if (groupCourses.some(course => (course.specialTypes || []).includes("special"))) return "保護者様向け特別セミナーを同時開催！";
+  return "";
+}
+
 function courseGroups(courses) {
-  const groups = [...new Set(courses.filter(course => !course.special).map(course => course.durationMinutes))]
+  return [...new Set(courses.map(course => course.durationMinutes))]
     .sort((a, b) => a - b)
     .map(durationMinutes => {
+      const groupCourses = courses.filter(course => course.durationMinutes === durationMinutes);
       const timeClass = durationMinutes === 60 ? "is-short" : (durationMinutes === 120 ? "is-long" : "is-other");
       return {
         minutes: `${durationMinutes}分`,
         suffix: "コース",
+        extra: groupExtra(groupCourses),
         durationMinutes,
         timeClass,
-        matches: course => !course.special && course.durationMinutes === durationMinutes
+        matches: course => course.durationMinutes === durationMinutes
       };
     });
-  if (courses.some(course => course.special)) {
-    const specialTypes = Object.keys(SPECIAL_EVENTS)
-      .filter(type => courses.some(course => (course.specialTypes || []).includes(type)));
-    groups.push({
-      minutes: "特別企画",
-      suffix: specialTypes.map(type => SPECIAL_EVENTS[type].label).join("・"),
-      specialTypes,
-      durationMinutes: 0,
-      timeClass: "is-special",
-      matches: course => course.special
-    });
-  }
-  return groups;
 }
 
 function courseEvents(course) {
@@ -657,10 +652,39 @@ function appendSpecialToggleContent(container, group) {
   container.appendChild(head);
 }
 
-// 特別企画の講座名：講座名＋同時開催イベントのタグ
+function appendSeminarRow(heading, role, name) {
+  const row = document.createElement("span");
+  row.className = "seminar-row";
+  const label = document.createElement("span");
+  label.className = "seminar-role";
+  label.textContent = role;
+  const colon = document.createElement("span");
+  colon.className = "seminar-colon";
+  colon.textContent = "：";
+  const value = document.createElement("span");
+  value.className = "seminar-name";
+  value.textContent = name;
+  row.append(label, colon, value);
+  heading.appendChild(row);
+}
+
+// 特別企画の講座名：セミナーは中高生／保護者様、見学は講座名＋タグ
 function setSpecialHeading(heading, course, fallbackTitle) {
   const events = courseEvents(course);
   const main = events.filter(event => !SPECIAL_EVENTS[event.type]).map(event => event.name).filter(Boolean).join("・");
+  if ((course.specialTypes || []).includes("special")) {
+    heading.classList.add("is-seminar");
+    heading.replaceChildren();
+    const lines = document.createElement("span");
+    lines.className = "seminar-lines";
+    appendSeminarRow(lines, "中高生", main || fallbackTitle);
+    appendSeminarRow(lines, "保護者様", "特別セミナー");
+    const concurrent = document.createElement("span");
+    concurrent.className = "seminar-concurrent";
+    concurrent.textContent = "同時開催";
+    heading.append(lines, concurrent);
+    return;
+  }
   heading.textContent = main || fallbackTitle;
   const chips = document.createElement("span");
   chips.className = "special-chips";
@@ -708,7 +732,17 @@ function renderCourses() {
       const time = document.createElement("span");
       time.className = `course-group-time ${group.timeClass}`;
       time.textContent = group.minutes;
-      title.append(time, group.suffix);
+      const main = document.createElement("span");
+      main.className = "course-group-main";
+      main.append(time, group.suffix);
+      title.appendChild(main);
+      if (group.extra) {
+        title.classList.add("has-extra");
+        const extra = document.createElement("span");
+        extra.className = "course-group-extra";
+        extra.textContent = group.extra;
+        title.appendChild(extra);
+      }
     }
     const icon = document.createElement("span");
     icon.className = "course-group-icon";
@@ -728,7 +762,7 @@ function renderCourses() {
         : (onePerDay ? "course-title-block is-one-per-day" : "course-title-block");
       const heading = document.createElement("p");
       heading.className = "course-title-name";
-      if (group.specialTypes) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
+      if (sameTitleCourses[0].special) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
       else heading.textContent = courseTitle;
       if (single || onePerDay) {
         const badge = document.createElement("span");

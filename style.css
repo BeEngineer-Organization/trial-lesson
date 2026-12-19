@@ -543,6 +543,29 @@ h2 {
   color: #1f4fe0;
 }
 
+.course-group-toggle > span:first-child {
+  min-width: 0;
+}
+
+.course-group-main {
+  display: inline;
+}
+
+.course-group-toggle > span.has-extra {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.course-group-extra {
+  display: block;
+  color: #e8590c;
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1.4;
+}
+
 .course-group-time.is-other {
   color: #0e9b8c;
 }
@@ -761,6 +784,99 @@ h2 {
   font-size: 17px;
   font-weight: bold;
   line-height: 1.4;
+}
+
+.course-title-name.is-seminar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.seminar-lines {
+  display: grid;
+  grid-template-columns: max-content auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0;
+  row-gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.seminar-row {
+  display: contents;
+}
+
+.seminar-role {
+  color: #c2410c;
+  font-size: 14px;
+}
+
+.seminar-colon {
+  color: #c2410c;
+  font-size: 14px;
+}
+
+.seminar-name {
+  color: #14361f;
+  padding-left: 6px;
+}
+
+.seminar-concurrent {
+  flex-shrink: 0;
+  margin-top: 1px;
+  padding: 1px 8px;
+  border: 1px solid #e8590c;
+  border-radius: 999px;
+  background: #fff;
+  color: #c2410c;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .course-title-name.is-seminar {
+    display: grid;
+    grid-template-columns: 58px auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 0;
+    row-gap: 6px;
+    padding: 12px 10px;
+  }
+
+  .seminar-lines,
+  .seminar-row {
+    display: contents;
+  }
+
+  .seminar-role {
+    grid-column: 1;
+  }
+
+  .seminar-colon {
+    grid-column: 2;
+  }
+
+  .seminar-name {
+    grid-column: 3;
+    font-size: 15px;
+  }
+
+  .seminar-row:first-child .seminar-name {
+    grid-column: 3 / 5;
+  }
+
+  .seminar-concurrent {
+    grid-column: 4;
+    grid-row: 2;
+    justify-self: end;
+    align-self: center;
+    margin: 0 0 0 6px;
+    padding: 1px 6px;
+    font-size: 11px;
+  }
 }
 
 .single-badge {

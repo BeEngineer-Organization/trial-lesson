@@ -233,6 +233,21 @@
 
     .course-group-time.is-short { color: #ff3b3b; }
     .course-group-time.is-long { color: #1f4fe0; }
+    .course-group-toggle > span:first-child { min-width: 0; }
+    .course-group-main { display: inline; }
+    .course-group-toggle > span.has-extra {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .course-group-extra {
+      display: block;
+      color: #e8590c;
+      font-size: 15px;
+      font-weight: bold;
+      line-height: 1.4;
+    }
     .course-group-time.is-other { color: #0e9b8c; }
 
     .course-group.is-special .course-group-toggle {
@@ -439,6 +454,99 @@
       font-size: 17px;
       font-weight: bold;
       line-height: 1.4;
+    }
+
+    .course-title-name.is-seminar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .seminar-lines {
+      display: grid;
+      grid-template-columns: max-content auto minmax(0, 1fr);
+      align-items: baseline;
+      column-gap: 0;
+      row-gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .seminar-row {
+      display: contents;
+    }
+
+    .seminar-role {
+      color: #c2410c;
+      font-size: 14px;
+    }
+
+    .seminar-colon {
+      color: #c2410c;
+      font-size: 14px;
+    }
+
+    .seminar-name {
+      color: #14361f;
+      padding-left: 6px;
+    }
+
+    .seminar-concurrent {
+      flex-shrink: 0;
+      margin-top: 1px;
+      padding: 1px 8px;
+      border: 1px solid #e8590c;
+      border-radius: 999px;
+      background: #fff;
+      color: #c2410c;
+      font-size: 12px;
+      font-weight: bold;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 480px) {
+      .course-title-name.is-seminar {
+        display: grid;
+        grid-template-columns: 58px auto minmax(0, 1fr) auto;
+        align-items: baseline;
+        column-gap: 0;
+        row-gap: 6px;
+        padding: 12px 10px;
+      }
+
+      .seminar-lines,
+      .seminar-row {
+        display: contents;
+      }
+
+      .seminar-role {
+        grid-column: 1;
+      }
+
+      .seminar-colon {
+        grid-column: 2;
+      }
+
+      .seminar-name {
+        grid-column: 3;
+        font-size: 15px;
+      }
+
+      .seminar-row:first-child .seminar-name {
+        grid-column: 3 / 5;
+      }
+
+      .seminar-concurrent {
+        grid-column: 4;
+        grid-row: 2;
+        justify-self: end;
+        align-self: center;
+        margin: 0 0 0 6px;
+        padding: 1px 6px;
+        font-size: 11px;
+      }
     }
 
     .single-badge {
@@ -1644,7 +1752,7 @@
     const PHASE_STEPS = [[1], [2], [3], [4, 5, 6, 7], [8]];
     let currentPhase = 0;
     const SINGLE_CHOICE_MINUTES = 60;
-    // 「特別企画」として別枠に表示する同時開催イベント（schedule.json の events[].type ごと）
+    // 同時開催の特別企画（schedule.json の events[].type ごと）
     // label: 見出しの名前 / lead: 見出しの下の説明 / chip: 講座名の下のタグ（省略時は schedule.json のイベント名）
     const SPECIAL_EVENTS = {
       tour: {
@@ -1903,32 +2011,27 @@
       return [...groups.entries()];
     }
 
+    function groupExtra(groupCourses) {
+      if (groupCourses.some(course => (course.specialTypes || []).includes("tour"))) return "大学見学参加はこちら！";
+      if (groupCourses.some(course => (course.specialTypes || []).includes("special"))) return "保護者様向け特別セミナーを同時開催！";
+      return "";
+    }
+
     function courseGroups(courses) {
-      const groups = [...new Set(courses.filter(course => !course.special).map(course => course.durationMinutes))]
+      return [...new Set(courses.map(course => course.durationMinutes))]
         .sort((a, b) => a - b)
         .map(durationMinutes => {
+          const groupCourses = courses.filter(course => course.durationMinutes === durationMinutes);
           const timeClass = durationMinutes === 60 ? "is-short" : (durationMinutes === 120 ? "is-long" : "is-other");
           return {
             minutes: `${durationMinutes}分`,
             suffix: "コース",
+            extra: groupExtra(groupCourses),
             durationMinutes,
             timeClass,
-            matches: course => !course.special && course.durationMinutes === durationMinutes
+            matches: course => course.durationMinutes === durationMinutes
           };
         });
-      if (courses.some(course => course.special)) {
-        const specialTypes = Object.keys(SPECIAL_EVENTS)
-          .filter(type => courses.some(course => (course.specialTypes || []).includes(type)));
-        groups.push({
-          minutes: "特別企画",
-          suffix: specialTypes.map(type => SPECIAL_EVENTS[type].label).join("・"),
-          specialTypes,
-          durationMinutes: 0,
-          timeClass: "is-special",
-          matches: course => course.special
-        });
-      }
-      return groups;
     }
 
     function courseEvents(course) {
@@ -1963,10 +2066,39 @@
       container.appendChild(head);
     }
 
-    // 特別企画の講座名：講座名＋同時開催イベントのタグ
+    function appendSeminarRow(heading, role, name) {
+      const row = document.createElement("span");
+      row.className = "seminar-row";
+      const label = document.createElement("span");
+      label.className = "seminar-role";
+      label.textContent = role;
+      const colon = document.createElement("span");
+      colon.className = "seminar-colon";
+      colon.textContent = "：";
+      const value = document.createElement("span");
+      value.className = "seminar-name";
+      value.textContent = name;
+      row.append(label, colon, value);
+      heading.appendChild(row);
+    }
+
+    // 特別企画の講座名：セミナーは中高生／保護者様、見学は講座名＋タグ
     function setSpecialHeading(heading, course, fallbackTitle) {
       const events = courseEvents(course);
       const main = events.filter(event => !SPECIAL_EVENTS[event.type]).map(event => event.name).filter(Boolean).join("・");
+      if ((course.specialTypes || []).includes("special")) {
+        heading.classList.add("is-seminar");
+        heading.replaceChildren();
+        const lines = document.createElement("span");
+        lines.className = "seminar-lines";
+        appendSeminarRow(lines, "中高生", main || fallbackTitle);
+        appendSeminarRow(lines, "保護者様", "特別セミナー");
+        const concurrent = document.createElement("span");
+        concurrent.className = "seminar-concurrent";
+        concurrent.textContent = "同時開催";
+        heading.append(lines, concurrent);
+        return;
+      }
       heading.textContent = main || fallbackTitle;
       const chips = document.createElement("span");
       chips.className = "special-chips";
@@ -2012,7 +2144,17 @@
           const time = document.createElement("span");
           time.className = `course-group-time ${group.timeClass}`;
           time.textContent = group.minutes;
-          title.append(time, group.suffix);
+          const main = document.createElement("span");
+          main.className = "course-group-main";
+          main.append(time, group.suffix);
+          title.appendChild(main);
+          if (group.extra) {
+            title.classList.add("has-extra");
+            const extra = document.createElement("span");
+            extra.className = "course-group-extra";
+            extra.textContent = group.extra;
+            title.appendChild(extra);
+          }
         }
         const icon = document.createElement("span");
         icon.className = "course-group-icon";
@@ -2031,7 +2173,7 @@
             : (onePerDay ? "course-title-block is-one-per-day" : "course-title-block");
           const heading = document.createElement("p");
           heading.className = "course-title-name";
-          if (group.specialTypes) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
+          if (sameTitleCourses[0].special) setSpecialHeading(heading, sameTitleCourses[0], courseTitle);
           else heading.textContent = courseTitle;
           if (single || onePerDay) {
             const badge = document.createElement("span");
